@@ -1,0 +1,14 @@
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /workspace
+COPY pom.xml ./
+COPY api-gateway ./api-gateway
+COPY user-service ./user-service
+COPY order-service ./order-service
+COPY product-service ./product-service
+COPY auth-service ./auth-service
+COPY review-service ./review-service
+ARG SERVICE
+RUN mvn -B -pl ${SERVICE} -am package -DskipTests && cp ${SERVICE}/target/${SERVICE}-1.0-SNAPSHOT.jar /app.jar
+FROM eclipse-temurin:21-jre
+COPY --from=build /app.jar /app.jar
+ENTRYPOINT ["java", "-jar", "/app.jar"]
