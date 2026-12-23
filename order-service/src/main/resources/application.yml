@@ -1,6 +1,16 @@
 spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      auto-create: true
+      fail-fast: false
+      operation-timeout: 5s
+    consumer:
+      group-id: order-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      auto-startup: true
   jackson:
     deserialization:
       accept-float-as-int: false
