@@ -9,6 +9,8 @@ import org.magasbook.order.client.ProductClient.ProductSnapshot;
 import org.magasbook.order.dto.request.AddCartItemRequest;
 import org.magasbook.order.dto.response.CartResponse;
 import org.magasbook.order.dto.response.ProductSummaryResponse;
+import org.magasbook.order.exception.InvalidRequestException;
+import org.magasbook.order.exception.ResourceNotFoundException;
 import org.magasbook.order.mapper.OrderMapper;
 import org.magasbook.order.model.OrderEntity;
 import org.magasbook.order.model.OrderItemEntity;
@@ -59,7 +61,7 @@ public class OrderService {
     public CartResponse addItem(UUID owner, String token, AddCartItemRequest request) {
         ProductSnapshot product = products.getProduct(request.productId(), token);
         if (!"ACTIVE".equals(product.status())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Product is not active");
+            throw new InvalidRequestException("Product is not active");
         }
         return transactions.execute(status -> storeItem(owner, product, request.quantity()));
     }
@@ -72,7 +74,7 @@ public class OrderService {
                 .findFirst().orElseGet(() -> newItem(order, product.id()));
         long updatedQuantity = (long) item.getQuantity() + quantity;
         if (updatedQuantity > AddCartItemRequest.MAX_QUANTITY) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cart item quantity exceeds the maximum");
+            throw new InvalidRequestException("Cart item quantity exceeds the maximum");
         }
         item.setQuantity((int) updatedQuantity);
         item.setProductTitle(product.title());
@@ -96,17 +98,17 @@ public class OrderService {
 
     private OrderEntity waitingCart(UUID owner) {
         return orders.findByUserUuidAndStatus(owner, StatusOrder.WAITING)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Current cart not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Current cart not found"));
     }
 
     private OrderEntity ownedOrderForUpdate(UUID owner, UUID id) {
         return orders.findForUpdateByUuidAndUserUuid(id, owner)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
     }
 
     private static void requireWaiting(OrderEntity order) {
         if (order.getStatus() != StatusOrder.WAITING) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Order is already completed");
+            throw new InvalidRequestException("Order is already completed");
         }
     }
 }

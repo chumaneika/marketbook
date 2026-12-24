@@ -8,14 +8,15 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.magasbook.user.dto.request.CreateUserRequest;
 import org.magasbook.user.dto.request.UpdateUserRequest;
 import org.magasbook.user.dto.response.UserResponse;
+import org.magasbook.user.exception.ProfileDataAlreadyExistsException;
+import org.magasbook.user.exception.ProfileNotFoundException;
 import org.magasbook.user.mapper.UserMapper;
 import org.magasbook.user.model.UserEntity;
 import org.magasbook.user.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -60,12 +61,12 @@ public class UserService {
 
     private UserEntity profile(UUID id) {
         return users.findByUuid(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile not found"));
+                .orElseThrow(ProfileNotFoundException::new);
     }
 
     private static void requireOwner(UUID caller, UUID id) {
         if (!caller.equals(id)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the profile owner can access it");
+            throw new AccessDeniedException("Only the profile owner can access it");
         }
     }
 
@@ -76,7 +77,7 @@ public class UserService {
             if (exception.getCause() instanceof ConstraintViolationException violation
                     && violation.getConstraintName() != null
                     && PROFILE_UNIQUENESS_CONSTRAINTS.contains(violation.getConstraintName())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Profile, nickname or email already exists");
+                throw new ProfileDataAlreadyExistsException(exception);
             }
             throw exception;
         }

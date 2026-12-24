@@ -3,6 +3,8 @@ package org.magasbook.auth.service;
 import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
+import org.magasbook.auth.exception.InvalidRequestException;
+import org.magasbook.auth.exception.ResourceNotFoundException;
 import org.magasbook.auth.model.AuthAccount;
 import org.magasbook.auth.repository.AuthAccountRepository;
 import org.springframework.http.HttpStatus;
@@ -23,9 +25,9 @@ public class AccountRoleService {
         }
 
         AuthAccount account = accounts.findForUpdateById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
         if (!"AUTHENTICATED".equals(account.getRole()) && !"ADMIN".equals(account.getRole())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The account role cannot be toggled");
+            throw new InvalidRequestException("The account role cannot be toggled");
         }
         account.toggleAdminRole();
     }

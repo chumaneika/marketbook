@@ -9,6 +9,8 @@ import org.magasbook.product.dto.request.CreateProductRequest;
 import org.magasbook.product.dto.request.UpdateProductRequest;
 import org.magasbook.product.dto.response.CategoryResponse;
 import org.magasbook.product.dto.response.ProductResponse;
+import org.magasbook.product.exception.InvalidRequestException;
+import org.magasbook.product.exception.ResourceNotFoundException;
 import org.magasbook.product.mapper.ProductMapper;
 import org.magasbook.product.model.CategoryEntity;
 import org.magasbook.product.model.ProductEntity;
@@ -16,10 +18,8 @@ import org.magasbook.product.model.StatusProduct;
 import org.magasbook.product.repository.CategoryRepository;
 import org.magasbook.product.repository.ProductRepository;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -76,12 +76,12 @@ public class ProductService {
 
     private ProductEntity product(UUID id) {
         return products.findByUuid(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
     }
 
     private CategoryEntity category(UUID id) {
         return categories.findByUuid(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
     }
 
     private ProductEntity save(ProductEntity product) {
@@ -96,7 +96,7 @@ public class ProductService {
         }
     }
 
-    private static ResponseStatusException duplicateTitle() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "A product with this title already exists");
+    private static InvalidRequestException duplicateTitle() {
+        return new InvalidRequestException("A product with this title already exists");
     }
 }

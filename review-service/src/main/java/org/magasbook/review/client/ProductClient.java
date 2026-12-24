@@ -4,6 +4,7 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.UUID;
 
+import org.magasbook.review.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -30,7 +31,7 @@ public class ProductClient {
                     .headers(headers -> headers.setBearerAuth(token))
                     .retrieve().toBodilessEntity();
         } catch (HttpClientErrorException.NotFound exception) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found", exception);
+            throw new ResourceNotFoundException("Product not found", exception);
         } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden exception) {
             throw new ResponseStatusException(exception.getStatusCode(), "Product lookup was not authorized", exception);
         } catch (RestClientException exception) {

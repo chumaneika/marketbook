@@ -11,6 +11,8 @@ import java.util.HexFormat;
 import java.util.UUID;
 
 import org.magasbook.auth.dto.response.TokenResponse;
+import org.magasbook.auth.exception.InvalidRequestException;
+import org.magasbook.auth.exception.PhoneAlreadyRegisteredException;
 import org.magasbook.auth.model.AuthAccount;
 import org.magasbook.auth.model.RefreshSession;
 import org.magasbook.auth.repository.AuthAccountRepository;
@@ -46,11 +48,11 @@ public class AuthService {
     @Transactional
     public void register(String phoneNumber, String password) {
         if (exceedsPasswordLimit(password)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password must be at most 72 UTF-8 bytes");
+            throw new InvalidRequestException("Password must be at most 72 UTF-8 bytes");
         }
         int inserted = accounts.insertAccount(UUID.randomUUID(), normalizePhone(phoneNumber), passwords.encode(password));
         if (inserted == 0) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Phone number already registered");
+            throw new PhoneAlreadyRegisteredException();
         }
     }
 

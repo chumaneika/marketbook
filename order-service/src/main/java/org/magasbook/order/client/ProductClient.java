@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import org.magasbook.order.exception.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -36,7 +37,7 @@ public class ProductClient {
             }
             return product;
         } catch (HttpClientErrorException.NotFound exception) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Product not found", exception);
+            throw new ResourceNotFoundException("Product not found", exception);
         } catch (HttpClientErrorException.Unauthorized | HttpClientErrorException.Forbidden exception) {
             throw new ResponseStatusException(exception.getStatusCode(), "Product lookup was not authorized", exception);
         } catch (RestClientException exception) {

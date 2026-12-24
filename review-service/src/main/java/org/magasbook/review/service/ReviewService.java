@@ -7,6 +7,7 @@ import org.magasbook.review.client.ProductClient;
 import org.magasbook.review.dto.request.CreateReviewRequest;
 import org.magasbook.review.dto.request.UpdateReviewRequest;
 import org.magasbook.review.dto.response.ReviewResponse;
+import org.magasbook.review.exception.ResourceNotFoundException;
 import org.magasbook.review.mapper.ReviewMapper;
 import org.magasbook.review.model.ReviewEntity;
 import org.magasbook.review.repository.ReviewRepository;
@@ -43,6 +44,6 @@ public class ReviewService {
 
     private ReviewEntity review(UUID id) {
         return reviews.findByUuid(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Review not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
     }
 }
