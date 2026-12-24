@@ -24,21 +24,21 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/review")
 @RequiredArgsConstructor
 public class ReviewController {
-    private final ReviewService reviews;
+    private final ReviewService reviewService;
 
     @PostMapping("/create")
     public ReviewResponse createReview(BearerTokenAuthentication caller, @Valid @RequestBody CreateReviewRequest request) {
-        return reviews.createReview(UUID.fromString(caller.getName()), caller.getToken().getTokenValue(), request);
+        return reviewService.createReview(UUID.fromString(caller.getName()), caller.getToken().getTokenValue(), request);
     }
 
     @GetMapping("/{id}")
-    public ReviewResponse getReview(@PathVariable UUID id) {
-        return reviews.getReview(id);
+    public ReviewResponse getReview(@PathVariable("id") UUID reviewId) {
+        return reviewService.getReview(reviewId);
     }
 
     @PutMapping("/update-review")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateReview(Principal principal, @Valid @RequestBody UpdateReviewRequest request) {
-        reviews.updateReview(UUID.fromString(principal.getName()), request);
+        reviewService.updateReview(UUID.fromString(principal.getName()), request);
     }
 }

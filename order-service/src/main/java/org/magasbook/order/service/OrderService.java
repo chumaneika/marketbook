@@ -6,6 +6,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.magasbook.order.client.ProductClient;
 import org.magasbook.order.client.ProductClient.ProductSnapshot;
+import org.magasbook.order.dto.kafka.OrderCompletedEvent;
 import org.magasbook.order.dto.request.AddCartItemRequest;
 import org.magasbook.order.dto.response.CartResponse;
 import org.magasbook.order.dto.response.ProductSummaryResponse;
@@ -16,6 +17,7 @@ import org.magasbook.order.model.OrderEntity;
 import org.magasbook.order.model.OrderItemEntity;
 import org.magasbook.order.model.StatusOrder;
 import org.magasbook.order.repository.OrderRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,84 +27,108 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @RequiredArgsConstructor
 public class OrderService {
-    private final OrderRepository orders;
-    private final ProductClient products;
-    private final OrderMapper mapper;
-    private final TransactionTemplate transactions;
+    private final OrderRepository orderRepository;
+    private final ProductClient productClient;
+    private final OrderMapper orderMapper;
+    private final TransactionTemplate transactionTemplate;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
-    public void archiveOrder(UUID owner, UUID id) {
-        OrderEntity order = ownedOrderForUpdate(owner, id);
+    public void archiveOrder(UUID ownerId, UUID orderId) {
+        OrderEntity order = ownedOrderForUpdate(ownerId, orderId);
         requireWaiting(order);
         order.setStatus(StatusOrder.COMPLETED);
+        List<UUID> productIds = order.getOrderItems().stream()
+                .filter(orderItem -> orderItem.getQuantity() > 0)
+                .map(OrderItemEntity::getProductUuid)
+                .toList();
+        eventPublisher.publishEvent(new OrderCompletedEvent(orderId, ownerId, productIds));
     }
 
     @Transactional
-    public void cleanCart(UUID owner, UUID id) {
-        OrderEntity order = ownedOrderForUpdate(owner, id);
+    public void markProductOutOfStock(UUID productId) {
+        var waitingCarts = orderRepository.findCartsContainingProductForUpdate(StatusOrder.WAITING, productId);
+        for (OrderEntity cart : waitingCarts) {
+            for (OrderItemEntity cartItem : cart.getOrderItems()) {
+                if (productId.equals(cartItem.getProductUuid())) {
+                    cartItem.setQuantity(0);
+                }
+            }
+            recalculateCost(cart);
+        }
+    }
+
+    @Transactional
+    public void cleanCart(UUID ownerId, UUID orderId) {
+        OrderEntity order = ownedOrderForUpdate(ownerId, orderId);
         requireWaiting(order);
         order.getOrderItems().clear();
         order.setCost(0L);
     }
 
     @Transactional(readOnly = true)
-    public List<ProductSummaryResponse> getProductsCurrentCart(UUID caller, UUID userId) {
-        if (!caller.equals(userId)) {
+    public List<ProductSummaryResponse> getProductsCurrentCart(UUID callerId, UUID userId) {
+        if (!callerId.equals(userId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the cart owner can access it");
         }
-        return waitingCart(userId).getOrderItems().stream().map(mapper::toProductSummary).toList();
+        return waitingCart(userId).getOrderItems().stream().map(orderMapper::toProductSummary).toList();
     }
 
     @Transactional(readOnly = true)
-    public CartResponse getCart(UUID owner) {
-        return mapper.toCart(waitingCart(owner));
+    public CartResponse getCart(UUID ownerId) {
+        return orderMapper.toCart(waitingCart(ownerId));
     }
 
-    public CartResponse addItem(UUID owner, String token, AddCartItemRequest request) {
-        ProductSnapshot product = products.getProduct(request.productId(), token);
+    public CartResponse addItem(UUID ownerId, String token, AddCartItemRequest request) {
+        ProductSnapshot product = productClient.getProduct(request.productId(), token);
         if (!"ACTIVE".equals(product.status())) {
             throw new InvalidRequestException("Product is not active");
         }
-        return transactions.execute(status -> storeItem(owner, product, request.quantity()));
+        return transactionTemplate.execute(status -> storeItem(ownerId, product, request.quantity()));
     }
 
-    private CartResponse storeItem(UUID owner, ProductSnapshot product, int quantity) {
-        orders.ensureWaitingCart(UUID.randomUUID(), owner);
-        OrderEntity order = waitingCart(owner);
-        OrderItemEntity item = order.getOrderItems().stream()
+    private CartResponse storeItem(UUID ownerId, ProductSnapshot product, int quantity) {
+        orderRepository.ensureWaitingCart(UUID.randomUUID(), ownerId);
+        OrderEntity order = waitingCart(ownerId);
+        OrderItemEntity orderItem = order.getOrderItems().stream()
                 .filter(candidate -> product.id().equals(candidate.getProductUuid()))
                 .findFirst().orElseGet(() -> newItem(order, product.id()));
-        long updatedQuantity = (long) item.getQuantity() + quantity;
+        long updatedQuantity = (long) orderItem.getQuantity() + quantity;
         if (updatedQuantity > AddCartItemRequest.MAX_QUANTITY) {
             throw new InvalidRequestException("Cart item quantity exceeds the maximum");
         }
-        item.setQuantity((int) updatedQuantity);
-        item.setProductTitle(product.title());
-        item.setProductAuthor(product.author());
-        item.setProductPhoto(product.photo());
-        item.setProductWeight(product.weight());
-        item.setUnitPrice(product.price());
+        orderItem.setQuantity((int) updatedQuantity);
+        orderItem.setProductTitle(product.title());
+        orderItem.setProductAuthor(product.author());
+        orderItem.setProductPhoto(product.photo());
+        orderItem.setProductWeight(product.weight());
+        orderItem.setUnitPrice(product.price());
+        recalculateCost(order);
+        return orderMapper.toCart(order);
+    }
+
+    private static void recalculateCost(OrderEntity order) {
         order.setCost(order.getOrderItems().stream()
-                .mapToLong(line -> (long) line.getQuantity() * line.getUnitPrice()).reduce(0L, Math::addExact));
-        return mapper.toCart(order);
+                .mapToLong(cartItem -> (long) cartItem.getQuantity() * cartItem.getUnitPrice())
+                .reduce(0L, Math::addExact));
     }
 
     private static OrderItemEntity newItem(OrderEntity order, UUID productId) {
-        var item = new OrderItemEntity();
-        item.setOrder(order);
-        item.setProductUuid(productId);
-        item.setQuantity(0);
-        order.getOrderItems().add(item);
-        return item;
+        var orderItem = new OrderItemEntity();
+        orderItem.setOrder(order);
+        orderItem.setProductUuid(productId);
+        orderItem.setQuantity(0);
+        order.getOrderItems().add(orderItem);
+        return orderItem;
     }
 
-    private OrderEntity waitingCart(UUID owner) {
-        return orders.findByUserUuidAndStatus(owner, StatusOrder.WAITING)
+    private OrderEntity waitingCart(UUID ownerId) {
+        return orderRepository.findByUserUuidAndStatus(ownerId, StatusOrder.WAITING)
                 .orElseThrow(() -> new ResourceNotFoundException("Current cart not found"));
     }
 
-    private OrderEntity ownedOrderForUpdate(UUID owner, UUID id) {
-        return orders.findForUpdateByUuidAndUserUuid(id, owner)
+    private OrderEntity ownedOrderForUpdate(UUID ownerId, UUID orderId) {
+        return orderRepository.findForUpdateByUuidAndUserUuid(orderId, ownerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
     }
 

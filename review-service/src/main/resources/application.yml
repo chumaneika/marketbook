@@ -1,3 +1,8 @@
+app:
+  kafka:
+    topics:
+      order-completed: order.completed
+
 spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}

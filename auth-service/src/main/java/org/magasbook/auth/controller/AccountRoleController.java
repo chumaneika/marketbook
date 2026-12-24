@@ -12,10 +12,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class AccountRoleController {
-    private final AccountRoleService roles;
+    private final AccountRoleService accountRoleService;
 
     @PutMapping("/api/v1/users/assign-role/{adminId}/{userId}")
     public void assignRole(Principal principal, @PathVariable UUID adminId, @PathVariable UUID userId) {
-        roles.assignRole(UUID.fromString(principal.getName()), adminId, userId);
+        accountRoleService.assignRole(UUID.fromString(principal.getName()), adminId, userId);
     }
 }

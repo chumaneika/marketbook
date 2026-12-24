@@ -18,10 +18,10 @@ public class AccessTokenIssuer {
     private static final Duration LIFETIME = Duration.ofMinutes(15);
     private static final JwsHeader HEADER = JwsHeader.with(SignatureAlgorithm.RS256).build();
 
-    private final JwtEncoder encoder;
+    private final JwtEncoder jwtEncoder;
 
-    public AccessTokenIssuer(JwtEncoder encoder) {
-        this.encoder = encoder;
+    public AccessTokenIssuer(JwtEncoder jwtEncoder) {
+        this.jwtEncoder = jwtEncoder;
     }
 
     public String issue(AuthAccount account, Instant now) {
@@ -35,6 +35,6 @@ public class AccessTokenIssuer {
                 .claim(JwtVerification.TOKEN_USE_CLAIM, JwtVerification.ACCESS_TOKEN_USE)
                 .claim(JwtVerification.ROLE_CLAIM, account.getRole())
                 .build();
-        return encoder.encode(JwtEncoderParameters.from(HEADER, claims)).getTokenValue();
+        return jwtEncoder.encode(JwtEncoderParameters.from(HEADER, claims)).getTokenValue();
     }
 }

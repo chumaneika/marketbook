@@ -46,7 +46,6 @@ public class UserEntity {
     @Column(name = "nick_name", length = 25, unique = true)
     private String nickname;
 
-    @Column(nullable = false)
     private Byte age;
 
     @Column(unique = true)

@@ -1,5 +1,6 @@
 package org.magasbook.order.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,6 +20,19 @@ public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<OrderEntity> findForUpdateByUuidAndUserUuid(UUID uuid, UUID userUuid);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select cart from OrderEntity cart
+            where cart.status = :status
+              and exists (
+                  select 1 from OrderItemEntity cartItem
+                  where cartItem.order = cart and cartItem.productUuid = :productId and cartItem.quantity > 0
+              )
+            order by cart.id
+            """)
+    List<OrderEntity> findCartsContainingProductForUpdate(@Param("status") StatusOrder status,
+            @Param("productId") UUID productId);
 
     @Modifying
     @Query(value = """

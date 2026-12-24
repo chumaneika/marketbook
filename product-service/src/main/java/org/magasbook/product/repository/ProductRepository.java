@@ -1,5 +1,6 @@
 package org.magasbook.product.repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -12,4 +13,6 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
     boolean existsByTitle(String title);
 
     boolean existsByTitleAndIdNot(String title, Long id);
+
+    List<ProductEntity> findByQuantityLessThanEqual(int quantity);
 }

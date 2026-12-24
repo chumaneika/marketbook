@@ -17,21 +17,21 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class ProductClient {
-    private final RestClient products;
+    private final RestClient restClient;
 
     public ProductClient(@Value("${services.product:http://localhost:8083}") String baseUrl) {
-        var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
-        var requests = new JdkClientHttpRequestFactory(http);
-        requests.setReadTimeout(Duration.ofSeconds(3));
-        products = RestClient.builder().baseUrl(baseUrl).requestFactory(requests).build();
+        var httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+        var requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(Duration.ofSeconds(3));
+        restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(requestFactory).build();
     }
 
-    public ProductSnapshot getProduct(UUID id, String token) {
+    public ProductSnapshot getProduct(UUID productId, String token) {
         try {
-            ProductSnapshot product = products.get().uri("/api/v1/products/{id}", id)
+            ProductSnapshot product = restClient.get().uri("/api/v1/products/{id}", productId)
                     .headers(headers -> headers.setBearerAuth(token))
                     .retrieve().body(ProductSnapshot.class);
-            if (product == null || !id.equals(product.id()) || product.title() == null || product.price() == null
+            if (product == null || !productId.equals(product.id()) || product.title() == null || product.price() == null
                     || product.price() < 0 || product.status() == null) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Invalid response from product service");
             }

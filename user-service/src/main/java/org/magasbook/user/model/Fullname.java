@@ -11,9 +11,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = lombok.AccessLevel.PROTECTED)
 @AllArgsConstructor
 public class Fullname {
-    @Column(nullable = false, length = 30)
+    @Column(length = 30)
     private String name;
 
-    @Column(nullable = false, length = 30)
+    @Column(length = 30)
     private String surname;
 }

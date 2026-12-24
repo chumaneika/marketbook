@@ -10,6 +10,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.UUID;
 
+import org.magasbook.auth.dto.kafka.AccountRegisteredEvent;
 import org.magasbook.auth.dto.response.TokenResponse;
 import org.magasbook.auth.exception.InvalidRequestException;
 import org.magasbook.auth.exception.PhoneAlreadyRegisteredException;
@@ -18,6 +19,7 @@ import org.magasbook.auth.model.RefreshSession;
 import org.magasbook.auth.repository.AuthAccountRepository;
 import org.magasbook.auth.repository.RefreshSessionRepository;
 import org.magasbook.auth.security.AccessTokenIssuer;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -30,19 +32,21 @@ public class AuthService {
     private static final int BCRYPT_MAX_BYTES = 72;
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private final AuthAccountRepository accounts;
-    private final RefreshSessionRepository sessions;
-    private final PasswordEncoder passwords;
-    private final AccessTokenIssuer accessTokens;
+    private final AuthAccountRepository authAccountRepository;
+    private final RefreshSessionRepository refreshSessionRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AccessTokenIssuer accessTokenIssuer;
+    private final ApplicationEventPublisher eventPublisher;
     private final String dummyPasswordHash;
 
-    public AuthService(AuthAccountRepository accounts, RefreshSessionRepository sessions,
-            PasswordEncoder passwords, AccessTokenIssuer accessTokens) {
-        this.accounts = accounts;
-        this.sessions = sessions;
-        this.passwords = passwords;
-        this.accessTokens = accessTokens;
-        this.dummyPasswordHash = passwords.encode(UUID.randomUUID().toString());
+    public AuthService(AuthAccountRepository authAccountRepository, RefreshSessionRepository refreshSessionRepository,
+            PasswordEncoder passwordEncoder, AccessTokenIssuer accessTokenIssuer, ApplicationEventPublisher eventPublisher) {
+        this.authAccountRepository = authAccountRepository;
+        this.refreshSessionRepository = refreshSessionRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.accessTokenIssuer = accessTokenIssuer;
+        this.eventPublisher = eventPublisher;
+        this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
@@ -50,10 +54,12 @@ public class AuthService {
         if (exceedsPasswordLimit(password)) {
             throw new InvalidRequestException("Password must be at most 72 UTF-8 bytes");
         }
-        int inserted = accounts.insertAccount(UUID.randomUUID(), normalizePhone(phoneNumber), passwords.encode(password));
-        if (inserted == 0) {
+        UUID accountId = UUID.randomUUID();
+        int insertedRows = authAccountRepository.insertAccount(accountId, normalizePhone(phoneNumber), passwordEncoder.encode(password));
+        if (insertedRows == 0) {
             throw new PhoneAlreadyRegisteredException();
         }
+        eventPublisher.publishEvent(new AccountRegisteredEvent(accountId));
     }
 
     @Transactional
@@ -61,22 +67,22 @@ public class AuthService {
         if (exceedsPasswordLimit(password)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid phone number or password");
         }
-        AuthAccount account = accounts.findByPhoneNumber(normalizePhone(phoneNumber)).orElse(null);
+        AuthAccount account = authAccountRepository.findByPhoneNumber(normalizePhone(phoneNumber)).orElse(null);
         String passwordHash = account == null ? dummyPasswordHash : account.getPasswordHash();
-        if (!passwords.matches(password, passwordHash) || account == null) {
+        if (!passwordEncoder.matches(password, passwordHash) || account == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid phone number or password");
         }
 
         Instant now = Instant.now();
         String refreshToken = generateRefreshToken();
-        sessions.save(new RefreshSession(account, hash(refreshToken), now.plus(REFRESH_LIFETIME)));
-        return new TokenResponse(accessTokens.issue(account, now), refreshToken);
+        refreshSessionRepository.save(new RefreshSession(account, hash(refreshToken), now.plus(REFRESH_LIFETIME)));
+        return new TokenResponse(accessTokenIssuer.issue(account, now), refreshToken);
     }
 
     @Transactional
     public TokenResponse refresh(String refreshToken) {
         String tokenHash = hash(refreshToken);
-        RefreshSession session = sessions.findByTokenHash(tokenHash).orElseThrow(AuthService::invalidRefreshToken);
+        RefreshSession session = refreshSessionRepository.findByTokenHash(tokenHash).orElseThrow(AuthService::invalidRefreshToken);
         Instant now = Instant.now();
         if (!session.getTokenHash().equals(tokenHash) || !now.isBefore(session.getExpiresAt())) {
             throw invalidRefreshToken();
@@ -84,7 +90,7 @@ public class AuthService {
 
         String replacement = generateRefreshToken();
         session.rotate(hash(replacement));
-        return new TokenResponse(accessTokens.issue(session.getAccount(), now), replacement);
+        return new TokenResponse(accessTokenIssuer.issue(session.getAccount(), now), replacement);
     }
 
     private static String normalizePhone(String phoneNumber) {

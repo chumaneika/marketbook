@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
+import org.magasbook.product.dto.kafka.ProductOutOfStockEvent;
 import org.magasbook.product.dto.request.CreateCategoryRequest;
 import org.magasbook.product.dto.request.CreateProductRequest;
 import org.magasbook.product.dto.request.UpdateProductRequest;
@@ -11,6 +12,7 @@ import org.magasbook.product.dto.response.CategoryResponse;
 import org.magasbook.product.dto.response.ProductResponse;
 import org.magasbook.product.exception.InvalidRequestException;
 import org.magasbook.product.exception.ResourceNotFoundException;
+import org.magasbook.product.kafka.publisher.ProductOutOfStockPublisher;
 import org.magasbook.product.mapper.ProductMapper;
 import org.magasbook.product.model.CategoryEntity;
 import org.magasbook.product.model.ProductEntity;
@@ -24,39 +26,40 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ProductService {
-    private final ProductRepository products;
-    private final CategoryRepository categories;
-    private final ProductMapper mapper;
+    private final ProductRepository productRepository;
+    private final CategoryRepository categoryRepository;
+    private final ProductMapper productMapper;
+    private final ProductOutOfStockPublisher productOutOfStockPublisher;
 
     @Transactional
     public ProductResponse createProduct(CreateProductRequest request) {
-        if (products.existsByTitle(request.title())) {
+        if (productRepository.existsByTitle(request.title())) {
             throw duplicateTitle();
         }
-        ProductEntity product = mapper.toEntity(request);
+        ProductEntity product = productMapper.toEntity(request);
         product.setCategory(category(request.categoryId()));
-        return mapper.toResponse(save(product));
+        return productMapper.toResponse(save(product));
     }
 
     @Transactional(readOnly = true)
-    public ProductResponse getProduct(UUID id) {
-        return mapper.toResponse(product(id));
+    public ProductResponse getProduct(UUID productId) {
+        return productMapper.toResponse(product(productId));
     }
 
     @Transactional
     public void updateProduct(UpdateProductRequest request) {
         ProductEntity product = product(request.id());
-        if (products.existsByTitleAndIdNot(request.title(), product.getId())) {
+        if (productRepository.existsByTitleAndIdNot(request.title(), product.getId())) {
             throw duplicateTitle();
         }
-        mapper.update(request, product);
+        productMapper.update(request, product);
         product.setCategory(category(request.categoryId()));
         save(product);
     }
 
     @Transactional
-    public void changeStatus(UUID id, StatusProduct status) {
-        product(id).setStatus(status);
+    public void changeStatus(UUID productId, StatusProduct status) {
+        product(productId).setStatus(status);
     }
 
     @Transactional
@@ -66,27 +69,27 @@ public class ProductService {
         if (request.parentId() != null) {
             category.setParent(category(request.parentId()));
         }
-        return mapper.toResponse(categories.save(category));
+        return productMapper.toResponse(categoryRepository.save(category));
     }
 
     @Transactional(readOnly = true)
-    public CategoryResponse getCategory(UUID id) {
-        return mapper.toResponse(category(id));
+    public CategoryResponse getCategory(UUID categoryId) {
+        return productMapper.toResponse(category(categoryId));
     }
 
-    private ProductEntity product(UUID id) {
-        return products.findByUuid(id)
+    private ProductEntity product(UUID productId) {
+        return productRepository.findByUuid(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
     }
 
-    private CategoryEntity category(UUID id) {
-        return categories.findByUuid(id)
+    private CategoryEntity category(UUID categoryId) {
+        return categoryRepository.findByUuid(categoryId)
                 .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
     }
 
     private ProductEntity save(ProductEntity product) {
         try {
-            return products.saveAndFlush(product);
+            return productRepository.saveAndFlush(product);
         } catch (DataIntegrityViolationException exception) {
             if (exception.getCause() instanceof ConstraintViolationException violation
                     && "products_title_key".equals(violation.getConstraintName())) {
@@ -99,4 +102,13 @@ public class ProductService {
     private static InvalidRequestException duplicateTitle() {
         return new InvalidRequestException("A product with this title already exists");
     }
+
+    public void checkStock() {
+        var outOfStockProducts = productRepository.findByQuantityLessThanEqual(0);
+
+        for (ProductEntity product : outOfStockProducts) {
+            productOutOfStockPublisher.publish(new ProductOutOfStockEvent(product.getUuid()));
+        }
+    }
+
 }

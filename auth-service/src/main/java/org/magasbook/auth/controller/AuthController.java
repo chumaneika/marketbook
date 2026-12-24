@@ -20,26 +20,26 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping(value = "/auth", consumes = MediaType.APPLICATION_JSON_VALUE)
 public class AuthController {
-    private final AuthService auth;
+    private final AuthService authService;
 
-    public AuthController(AuthService auth) {
-        this.auth = auth;
+    public AuthController(AuthService authService) {
+        this.authService = authService;
     }
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public void register(@Valid @RequestBody RegisterRequest request) {
-        auth.register(request.numberPhone(), request.password());
+        authService.register(request.numberPhone(), request.password());
     }
 
     @PostMapping("/login")
     public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
-        return tokenResponse(auth.login(request.numberPhone(), request.password()));
+        return tokenResponse(authService.login(request.numberPhone(), request.password()));
     }
 
     @PostMapping("/refresh")
     public ResponseEntity<TokenResponse> refresh(@Valid @RequestBody RefreshRequest request) {
-        return tokenResponse(auth.refresh(request.refreshToken()));
+        return tokenResponse(authService.refresh(request.refreshToken()));
     }
 
     private static ResponseEntity<TokenResponse> tokenResponse(TokenResponse response) {

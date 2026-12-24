@@ -28,41 +28,41 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/products")
 @RequiredArgsConstructor
 public class ProductController {
-    private final ProductService products;
+    private final ProductService productService;
 
     @PreAuthorize("hasAnyRole('ADMIN', 'SENIOR_ADMIN')")
     @PostMapping("/create")
     public ProductResponse createProduct(@Valid @RequestBody CreateProductRequest request) {
-        return products.createProduct(request);
+        return productService.createProduct(request);
     }
 
     @GetMapping("/{id}")
-    public ProductResponse getProduct(@PathVariable UUID id) {
-        return products.getProduct(id);
+    public ProductResponse getProduct(@PathVariable("id") UUID productId) {
+        return productService.getProduct(productId);
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'SENIOR_ADMIN')")
     @PutMapping("/update-product")
     public void updateProduct(@Valid @RequestBody UpdateProductRequest request) {
-        products.updateProduct(request);
+        productService.updateProduct(request);
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'SENIOR_ADMIN')")
     @DeleteMapping("/delete-product")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteProduct(@RequestParam UUID id, @RequestParam StatusProduct status) {
-        products.changeStatus(id, status);
+    public void deleteProduct(@RequestParam("id") UUID productId, @RequestParam StatusProduct status) {
+        productService.changeStatus(productId, status);
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'SENIOR_ADMIN')")
     @PostMapping("/categories")
     @ResponseStatus(HttpStatus.CREATED)
     public CategoryResponse createCategory(@Valid @RequestBody CreateCategoryRequest request) {
-        return products.createCategory(request);
+        return productService.createCategory(request);
     }
 
     @GetMapping("/categories/{id}")
-    public CategoryResponse getCategory(@PathVariable UUID id) {
-        return products.getCategory(id);
+    public CategoryResponse getCategory(@PathVariable("id") UUID categoryId) {
+        return productService.getCategory(categoryId);
     }
 }

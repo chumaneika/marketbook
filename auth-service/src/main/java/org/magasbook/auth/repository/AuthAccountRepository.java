@@ -15,7 +15,7 @@ public interface AuthAccountRepository extends JpaRepository<AuthAccount, UUID> 
     Optional<AuthAccount> findByPhoneNumber(String phoneNumber);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<AuthAccount> findForUpdateById(UUID id);
+    Optional<AuthAccount> findForUpdateById(UUID accountId);
 
     @Modifying
     @Query(value = """
@@ -23,6 +23,6 @@ public interface AuthAccountRepository extends JpaRepository<AuthAccount, UUID> 
             VALUES (:id, :phoneNumber, :passwordHash)
             ON CONFLICT (phone_number) DO NOTHING
             """, nativeQuery = true)
-    int insertAccount(@Param("id") UUID id, @Param("phoneNumber") String phoneNumber,
+    int insertAccount(@Param("id") UUID accountId, @Param("phoneNumber") String phoneNumber,
             @Param("passwordHash") String passwordHash);
 }

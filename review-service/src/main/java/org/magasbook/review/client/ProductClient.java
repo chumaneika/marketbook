@@ -16,18 +16,18 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Component
 public class ProductClient {
-    private final RestClient products;
+    private final RestClient restClient;
 
     public ProductClient(@Value("${services.product:http://localhost:8083}") String baseUrl) {
-        var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
-        var requests = new JdkClientHttpRequestFactory(http);
-        requests.setReadTimeout(Duration.ofSeconds(3));
-        products = RestClient.builder().baseUrl(baseUrl).requestFactory(requests).build();
+        var httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+        var requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(Duration.ofSeconds(3));
+        restClient = RestClient.builder().baseUrl(baseUrl).requestFactory(requestFactory).build();
     }
 
-    public void requireProduct(UUID id, String token) {
+    public void requireProduct(UUID productId, String token) {
         try {
-            products.get().uri("/api/v1/products/{id}", id)
+            restClient.get().uri("/api/v1/products/{id}", productId)
                     .headers(headers -> headers.setBearerAuth(token))
                     .retrieve().toBodilessEntity();
         } catch (HttpClientErrorException.NotFound exception) {

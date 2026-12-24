@@ -1,3 +1,8 @@
+app:
+  kafka:
+    topics:
+      account-registered: auth.account.registered
+
 spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
@@ -11,16 +16,24 @@ spring:
       enable-auto-commit: false
     listener:
       auto-startup: true
+
+
   application:
     name: auth-service
+
+
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/auth_db}
     username: ${DB_USER:bookmarket}
     password: ${DB_PASSWORD:bookmarket_local}
+
+
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+
+
 server:
   port: 8084
 management:

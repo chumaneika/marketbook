@@ -21,20 +21,20 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/users")
 @RequiredArgsConstructor
 public class UserController {
-    private final UserService users;
+    private final UserService userService;
 
     @PostMapping("/create")
     public UserResponse createProfile(Principal principal, @Valid @RequestBody CreateUserRequest request) {
-        return users.createProfile(UUID.fromString(principal.getName()), request);
+        return userService.createProfile(UUID.fromString(principal.getName()), request);
     }
 
     @GetMapping("/{id}")
-    public UserResponse getProfile(Principal principal, @PathVariable UUID id) {
-        return users.getProfile(UUID.fromString(principal.getName()), id);
+    public UserResponse getProfile(Principal principal, @PathVariable("id") UUID accountId) {
+        return userService.getProfile(UUID.fromString(principal.getName()), accountId);
     }
 
     @PutMapping("/update-user")
     public void updateProfile(Principal principal, @Valid @RequestBody UpdateUserRequest request) {
-        users.updateProfile(UUID.fromString(principal.getName()), request);
+        userService.updateProfile(UUID.fromString(principal.getName()), request);
     }
 }

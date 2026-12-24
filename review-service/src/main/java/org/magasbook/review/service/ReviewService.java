@@ -19,31 +19,31 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @RequiredArgsConstructor
 public class ReviewService {
-    private final ReviewRepository reviews;
-    private final ProductClient products;
-    private final ReviewMapper mapper;
+    private final ReviewRepository reviewRepository;
+    private final ProductClient productClient;
+    private final ReviewMapper reviewMapper;
 
-    public ReviewResponse createReview(UUID owner, String token, CreateReviewRequest request) {
-        products.requireProduct(request.productId(), token);
-        return mapper.toResponse(reviews.save(mapper.toEntity(request, owner)));
+    public ReviewResponse createReview(UUID authorId, String token, CreateReviewRequest request) {
+        productClient.requireProduct(request.productId(), token);
+        return reviewMapper.toResponse(reviewRepository.save(reviewMapper.toEntity(request, authorId)));
     }
 
     @Transactional(readOnly = true)
-    public ReviewResponse getReview(UUID id) {
-        return mapper.toResponse(review(id));
+    public ReviewResponse getReview(UUID reviewId) {
+        return reviewMapper.toResponse(review(reviewId));
     }
 
     @Transactional
-    public void updateReview(UUID owner, UpdateReviewRequest request) {
+    public void updateReview(UUID authorId, UpdateReviewRequest request) {
         ReviewEntity review = review(request.id());
-        if (!owner.equals(review.getUserUuid())) {
+        if (!authorId.equals(review.getUserUuid())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the review author can edit it");
         }
-        mapper.update(request, review);
+        reviewMapper.update(request, review);
     }
 
-    private ReviewEntity review(UUID id) {
-        return reviews.findByUuid(id)
+    private ReviewEntity review(UUID reviewId) {
+        return reviewRepository.findByUuid(reviewId)
                 .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
     }
 }

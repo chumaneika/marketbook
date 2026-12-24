@@ -15,16 +15,16 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @RequiredArgsConstructor
 public class AccountRoleService {
-    private final AuthAccountRepository accounts;
+    private final AuthAccountRepository authAccountRepository;
 
     @Transactional
-    public void assignRole(UUID caller, UUID adminId, UUID userId) {
-        if (!caller.equals(adminId) || accounts.findById(caller)
+    public void assignRole(UUID callerAccountId, UUID adminId, UUID userId) {
+        if (!callerAccountId.equals(adminId) || authAccountRepository.findById(callerAccountId)
                 .filter(account -> "SENIOR_ADMIN".equals(account.getRole())).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only a senior administrator can change roles");
         }
 
-        AuthAccount account = accounts.findForUpdateById(userId)
+        AuthAccount account = authAccountRepository.findForUpdateById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
         if (!"AUTHENTICATED".equals(account.getRole()) && !"ADMIN".equals(account.getRole())) {
             throw new InvalidRequestException("The account role cannot be toggled");

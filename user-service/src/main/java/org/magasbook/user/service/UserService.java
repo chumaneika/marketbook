@@ -24,31 +24,42 @@ public class UserService {
     private static final Set<String> PROFILE_UNIQUENESS_CONSTRAINTS =
             Set.of("users_uuid_key", "users_nick_name_key", "users_email_key");
 
-    private final UserRepository users;
-    private final UserMapper mapper;
+    private final UserRepository userRepository;
+    private final UserMapper userMapper;
+
+    @Transactional
+    public void createProfileDraft(UUID accountId) {
+        userRepository.insertDraftIfAbsent(accountId);
+    }
 
     @Transactional
     public UserResponse createProfile(UUID accountId, CreateUserRequest request) {
-        var user = new UserEntity(accountId, mapper.toModel(request.fullname()), request.age());
+        userRepository.insertDraftIfAbsent(accountId);
+        UserEntity user = profileForUpdate(accountId);
+        if (user.getAge() != null) {
+            throw new ProfileDataAlreadyExistsException(null);
+        }
+        user.setFullname(userMapper.toModel(request.fullname()));
+        user.setAge(request.age());
         user.setNickname(request.nickname());
         user.setEmail(request.email());
         if (request.preferences() != null) {
             user.getPreferences().addAll(request.preferences());
         }
-        return mapper.toResponse(save(user));
+        return userMapper.toResponse(save(user));
     }
 
     @Transactional(readOnly = true)
-    public UserResponse getProfile(UUID caller, UUID id) {
-        requireOwner(caller, id);
-        return mapper.toResponse(profile(id));
+    public UserResponse getProfile(UUID callerAccountId, UUID accountId) {
+        requireOwner(callerAccountId, accountId);
+        return userMapper.toResponse(profile(accountId));
     }
 
     @Transactional
-    public void updateProfile(UUID caller, UpdateUserRequest request) {
-        requireOwner(caller, request.id());
-        UserEntity user = profile(request.id());
-        user.setFullname(mapper.toModel(request.fullname()));
+    public void updateProfile(UUID callerAccountId, UpdateUserRequest request) {
+        requireOwner(callerAccountId, request.id());
+        UserEntity user = profileForUpdate(request.id());
+        user.setFullname(userMapper.toModel(request.fullname()));
         user.setNickname(request.nickname());
         user.setAge(request.age());
         user.setEmail(request.email());
@@ -59,20 +70,25 @@ public class UserService {
         save(user);
     }
 
-    private UserEntity profile(UUID id) {
-        return users.findByUuid(id)
+    private UserEntity profile(UUID accountId) {
+        return userRepository.findByUuid(accountId)
                 .orElseThrow(ProfileNotFoundException::new);
     }
 
-    private static void requireOwner(UUID caller, UUID id) {
-        if (!caller.equals(id)) {
+    private UserEntity profileForUpdate(UUID accountId) {
+        return userRepository.findForUpdateByUuid(accountId)
+                .orElseThrow(ProfileNotFoundException::new);
+    }
+
+    private static void requireOwner(UUID callerAccountId, UUID accountId) {
+        if (!callerAccountId.equals(accountId)) {
             throw new AccessDeniedException("Only the profile owner can access it");
         }
     }
 
     private UserEntity save(UserEntity user) {
         try {
-            return users.saveAndFlush(user);
+            return userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException exception) {
             if (exception.getCause() instanceof ConstraintViolationException violation
                     && violation.getConstraintName() != null

@@ -23,11 +23,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 class TokenIntrospectionController {
-    private final JwtDecoder decoder;
+    private final JwtDecoder jwtDecoder;
     private final byte[] expectedAuthorization;
 
-    TokenIntrospectionController(JwtDecoder decoder, @Value("${AUTH_INTROSPECTION_SECRET}") String secret) {
-        this.decoder = decoder;
+    TokenIntrospectionController(JwtDecoder jwtDecoder, @Value("${AUTH_INTROSPECTION_SECRET}") String secret) {
+        this.jwtDecoder = jwtDecoder;
         if (!secret.matches("[A-Za-z0-9_-]{32,}")) {
             throw new IllegalArgumentException("AUTH_INTROSPECTION_SECRET must contain at least 32 URL-safe characters");
         }
@@ -45,7 +45,7 @@ class TokenIntrospectionController {
         }
         Map<String, Object> status;
         try {
-            var jwt = decoder.decode(token);
+            var jwt = jwtDecoder.decode(token);
             status = Map.of("active", true, "sub", jwt.getSubject(),
                     "role", jwt.getClaimAsString(JwtVerification.ROLE_CLAIM));
         } catch (JwtException | IllegalArgumentException e) {

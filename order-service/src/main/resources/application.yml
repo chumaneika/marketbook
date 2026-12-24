@@ -1,3 +1,9 @@
+app:
+  kafka:
+    topics:
+      order-completed: order.completed
+      product-out-of-stock: product.out-of-stock
+
 spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
