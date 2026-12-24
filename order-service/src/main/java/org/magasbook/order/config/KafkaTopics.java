@@ -23,4 +23,12 @@ public class KafkaTopics {
                 .replicas(1)
                 .build();
     }
+
+    @Bean
+    NewTopic productBackInStockTopic(@Value("${app.kafka.topics.product-back-in-stock}") String topicName) {
+        return TopicBuilder.name(topicName)
+                .partitions(1)
+                .replicas(1)
+                .build();
+    }
 }

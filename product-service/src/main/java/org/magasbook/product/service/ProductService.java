@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
 import org.hibernate.exception.ConstraintViolationException;
+import org.magasbook.product.dto.kafka.ProductBackInStockEvent;
 import org.magasbook.product.dto.kafka.ProductOutOfStockEvent;
 import org.magasbook.product.dto.request.CreateCategoryRequest;
 import org.magasbook.product.dto.request.CreateProductRequest;
@@ -19,6 +20,7 @@ import org.magasbook.product.model.ProductEntity;
 import org.magasbook.product.model.StatusProduct;
 import org.magasbook.product.repository.CategoryRepository;
 import org.magasbook.product.repository.ProductRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +32,7 @@ public class ProductService {
     private final CategoryRepository categoryRepository;
     private final ProductMapper productMapper;
     private final ProductOutOfStockPublisher productOutOfStockPublisher;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public ProductResponse createProduct(CreateProductRequest request) {
@@ -48,13 +51,21 @@ public class ProductService {
 
     @Transactional
     public void updateProduct(UpdateProductRequest request) {
-        ProductEntity product = product(request.id());
+        UUID productId = request.id();
+        ProductEntity product = productRepository.findForUpdateByUuid(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         if (productRepository.existsByTitleAndIdNot(request.title(), product.getId())) {
             throw duplicateTitle();
         }
+
+        int previousQuantity = product.getQuantity();
         productMapper.update(request, product);
         product.setCategory(category(request.categoryId()));
         save(product);
+        int currentQuantity = product.getQuantity();
+        if (previousQuantity <= 0 && currentQuantity > 0) {
+            eventPublisher.publishEvent(new ProductBackInStockEvent(productId, currentQuantity));
+        }
     }
 
     @Transactional

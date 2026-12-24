@@ -17,7 +17,9 @@ public class ProductOutOfStockPublisher {
     private final ObjectMapper objectMapper;
     private final NewTopic productOutOfStockTopic;
 
-    public ProductOutOfStockPublisher(KafkaTemplate<String, String> kafkaTemplate, ObjectMapper objectMapper,
+    public ProductOutOfStockPublisher(
+            KafkaTemplate<String, String> kafkaTemplate,
+            ObjectMapper objectMapper,
             @Qualifier("productOutOfStockTopic") NewTopic productOutOfStockTopic) {
         this.kafkaTemplate = kafkaTemplate;
         this.objectMapper = objectMapper;

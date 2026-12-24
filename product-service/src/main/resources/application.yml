@@ -2,6 +2,7 @@ app:
   kafka:
     topics:
       product-out-of-stock: product.out-of-stock
+      product-back-in-stock: product.back-in-stock
 
 spring:
   kafka:

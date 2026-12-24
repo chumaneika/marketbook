@@ -27,7 +27,7 @@ public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
             where cart.status = :status
               and exists (
                   select 1 from OrderItemEntity cartItem
-                  where cartItem.order = cart and cartItem.productUuid = :productId and cartItem.quantity > 0
+                  where cartItem.order = cart and cartItem.productUuid = :productId
               )
             order by cart.id
             """)

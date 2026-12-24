@@ -47,14 +47,28 @@ public class OrderService {
 
     @Transactional
     public void markProductOutOfStock(UUID productId) {
+        updateCartProductAvailability(productId, false);
+    }
+
+    @Transactional
+    public void markProductBackInStock(UUID productId) {
+        updateCartProductAvailability(productId, true);
+    }
+
+    private void updateCartProductAvailability(UUID productId, boolean available) {
         var waitingCarts = orderRepository.findCartsContainingProductForUpdate(StatusOrder.WAITING, productId);
         for (OrderEntity cart : waitingCarts) {
             for (OrderItemEntity cartItem : cart.getOrderItems()) {
                 if (productId.equals(cartItem.getProductUuid())) {
-                    cartItem.setQuantity(0);
+                    cartItem.setAvailable(available);
+                    if (!available) {
+                        cartItem.setQuantity(0);
+                    }
                 }
             }
-            recalculateCost(cart);
+            if (!available) {
+                recalculateCost(cart);
+            }
         }
     }
 
@@ -93,6 +107,9 @@ public class OrderService {
         OrderItemEntity orderItem = order.getOrderItems().stream()
                 .filter(candidate -> product.id().equals(candidate.getProductUuid()))
                 .findFirst().orElseGet(() -> newItem(order, product.id()));
+        if (!orderItem.isAvailable()) {
+            throw new InvalidRequestException("Product is out of stock");
+        }
         long updatedQuantity = (long) orderItem.getQuantity() + quantity;
         if (updatedQuantity > AddCartItemRequest.MAX_QUANTITY) {
             throw new InvalidRequestException("Cart item quantity exceeds the maximum");

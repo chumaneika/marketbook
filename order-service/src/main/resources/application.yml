@@ -3,6 +3,7 @@ app:
     topics:
       order-completed: order.completed
       product-out-of-stock: product.out-of-stock
+      product-back-in-stock: product.back-in-stock
 
 spring:
   kafka:
