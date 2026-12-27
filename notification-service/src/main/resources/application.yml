@@ -1,0 +1,32 @@
+app:
+  kafka:
+    topics:
+      account-registered: auth.account.registered
+      order-completed: order.completed
+
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/notification_db}
+    username: ${DB_USER:bookmarket}
+    password: ${DB_PASSWORD:bookmarket_local}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      auto-create: true
+      fail-fast: false
+      operation-timeout: 5s
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      auto-startup: true
+
+server:
+  port: 8086

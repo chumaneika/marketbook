@@ -7,6 +7,7 @@ COPY order-service ./order-service
 COPY product-service ./product-service
 COPY auth-service ./auth-service
 COPY review-service ./review-service
+COPY notification-service ./notification-service
 ARG SERVICE
 RUN mvn -B -pl ${SERVICE} -am package -DskipTests && cp ${SERVICE}/target/${SERVICE}-1.0-SNAPSHOT.jar /app.jar
 FROM eclipse-temurin:21-jre

@@ -51,6 +51,9 @@ public class UserEntity {
     @Column(unique = true)
     private String email;
 
+    @Column(name = "telegram_chat_id")
+    private Long telegramChatId;
+
     @ElementCollection
     @CollectionTable(name = "user_preferences", joinColumns = @JoinColumn(name = "user_id"))
     @OrderColumn(name = "position")

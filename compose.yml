@@ -113,6 +113,34 @@ services:
     depends_on:
       review-db:
         condition: service_healthy
+  notification-service:
+    build:
+      context: .
+      args:
+        SERVICE: notification-service
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      DB_URL: jdbc:postgresql://notification-db:5432/notification_db
+      DB_USER: ${DB_USER:-bookmarket}
+      DB_PASSWORD: ${DB_PASSWORD:-bookmarket_local}
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+  notification-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: notification_db
+      POSTGRES_USER: ${DB_USER:-bookmarket}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-bookmarket_local}
+    volumes:
+      - notification-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
   kafka:
     image: apache/kafka:4.1.2
     ports:
@@ -211,3 +239,4 @@ volumes:
   product-data:
   auth-data:
   review-data:
+  notification-data:
