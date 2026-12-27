@@ -36,16 +36,17 @@ public class AuthService {
     private final RefreshSessionRepository refreshSessionRepository;
     private final PasswordEncoder passwordEncoder;
     private final AccessTokenIssuer accessTokenIssuer;
-    private final ApplicationEventPublisher eventPublisher;
+    private final ApplicationEventPublisher applicationEventPublisher;
     private final String dummyPasswordHash;
 
     public AuthService(AuthAccountRepository authAccountRepository, RefreshSessionRepository refreshSessionRepository,
-            PasswordEncoder passwordEncoder, AccessTokenIssuer accessTokenIssuer, ApplicationEventPublisher eventPublisher) {
+            PasswordEncoder passwordEncoder, AccessTokenIssuer accessTokenIssuer,
+            ApplicationEventPublisher applicationEventPublisher) {
         this.authAccountRepository = authAccountRepository;
         this.refreshSessionRepository = refreshSessionRepository;
         this.passwordEncoder = passwordEncoder;
         this.accessTokenIssuer = accessTokenIssuer;
-        this.eventPublisher = eventPublisher;
+        this.applicationEventPublisher = applicationEventPublisher;
         this.dummyPasswordHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -59,7 +60,7 @@ public class AuthService {
         if (insertedRows == 0) {
             throw new PhoneAlreadyRegisteredException();
         }
-        eventPublisher.publishEvent(new AccountRegisteredEvent(accountId));
+        applicationEventPublisher.publishEvent(new AccountRegisteredEvent(accountId));
     }
 
     @Transactional

@@ -31,7 +31,7 @@ public class OrderService {
     private final ProductClient productClient;
     private final OrderMapper orderMapper;
     private final TransactionTemplate transactionTemplate;
-    private final ApplicationEventPublisher eventPublisher;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     @Transactional
     public void archiveOrder(UUID ownerId, UUID orderId) {
@@ -42,7 +42,7 @@ public class OrderService {
                 .filter(orderItem -> orderItem.getQuantity() > 0)
                 .map(OrderItemEntity::getProductUuid)
                 .toList();
-        eventPublisher.publishEvent(new OrderCompletedEvent(orderId, ownerId, productIds));
+        applicationEventPublisher.publishEvent(new OrderCompletedEvent(orderId, ownerId, productIds));
     }
 
     @Transactional

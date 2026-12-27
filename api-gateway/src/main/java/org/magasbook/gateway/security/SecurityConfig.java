@@ -15,8 +15,9 @@ import org.springframework.security.web.server.context.NoOpServerSecurityContext
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
     @Bean
-    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, ReactiveOpaqueTokenIntrospector introspector) {
-        return http
+    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity serverHttpSecurity,
+            ReactiveOpaqueTokenIntrospector reactiveOpaqueTokenIntrospector) {
+        return serverHttpSecurity
                 .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .requestCache(ServerHttpSecurity.RequestCacheSpec::disable)
@@ -28,7 +29,7 @@ class SecurityConfig {
                         .pathMatchers(HttpMethod.POST, "/auth/login", "/auth/register", "/auth/refresh").permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.opaqueToken(opaque -> opaque
-                        .introspector(token -> introspector.introspect(token).map(principal ->
+                        .introspector(token -> reactiveOpaqueTokenIntrospector.introspect(token).map(principal ->
                                 new DefaultOAuth2AuthenticatedPrincipal(principal.getName(), principal.getAttributes(),
                                         List.of(new SimpleGrantedAuthority("ROLE_" + principal.getAttribute("role"))))))))
                 .build();

@@ -22,26 +22,26 @@ import org.springframework.kafka.core.ProducerFactory;
 @Configuration(proxyBeanMethods = false)
 public class KafkaConfig {
     @Bean
-    KafkaAdmin kafkaAdmin(KafkaProperties properties) {
-        var settings = properties.getAdmin();
-        var admin = new KafkaAdmin(properties.buildAdminProperties());
-        admin.setAutoCreate(settings.isAutoCreate());
-        admin.setFatalIfBrokerNotAvailable(settings.isFailFast());
-        admin.setOperationTimeout(Math.toIntExact(settings.getOperationTimeout().toSeconds()));
-        return admin;
+    KafkaAdmin kafkaAdmin(KafkaProperties kafkaProperties) {
+        var settings = kafkaProperties.getAdmin();
+        var kafkaAdmin = new KafkaAdmin(kafkaProperties.buildAdminProperties());
+        kafkaAdmin.setAutoCreate(settings.isAutoCreate());
+        kafkaAdmin.setFatalIfBrokerNotAvailable(settings.isFailFast());
+        kafkaAdmin.setOperationTimeout(Math.toIntExact(settings.getOperationTimeout().toSeconds()));
+        return kafkaAdmin;
     }
 
     @Bean
-    ProducerFactory<String, String> kafkaProducerFactory(KafkaProperties properties) {
-        var config = new HashMap<>(properties.buildProducerProperties());
+    ProducerFactory<String, String> kafkaProducerFactory(KafkaProperties kafkaProperties) {
+        var config = new HashMap<>(kafkaProperties.buildProducerProperties());
         config.putIfAbsent(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         config.putIfAbsent(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         return new DefaultKafkaProducerFactory<>(config);
     }
 
     @Bean
-    ConsumerFactory<String, String> kafkaConsumerFactory(KafkaProperties properties) {
-        var config = new HashMap<>(properties.buildConsumerProperties());
+    ConsumerFactory<String, String> kafkaConsumerFactory(KafkaProperties kafkaProperties) {
+        var config = new HashMap<>(kafkaProperties.buildConsumerProperties());
         config.putIfAbsent(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         config.putIfAbsent(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         config.putIfAbsent(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, false);
@@ -55,10 +55,10 @@ public class KafkaConfig {
 
     @Bean
     ConcurrentKafkaListenerContainerFactory<String, String> kafkaListenerContainerFactory(
-            ConsumerFactory<String, String> consumerFactory, KafkaProperties properties) {
-        var factory = new ConcurrentKafkaListenerContainerFactory<String, String>();
-        factory.setConsumerFactory(consumerFactory);
-        factory.setAutoStartup(properties.getListener().isAutoStartup());
-        return factory;
+            ConsumerFactory<String, String> consumerFactory, KafkaProperties kafkaProperties) {
+        var listenerContainerFactory = new ConcurrentKafkaListenerContainerFactory<String, String>();
+        listenerContainerFactory.setConsumerFactory(consumerFactory);
+        listenerContainerFactory.setAutoStartup(kafkaProperties.getListener().isAutoStartup());
+        return listenerContainerFactory;
     }
 }

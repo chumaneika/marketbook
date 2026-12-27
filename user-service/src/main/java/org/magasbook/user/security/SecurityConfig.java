@@ -17,8 +17,9 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, OpaqueTokenIntrospector introspector) throws Exception {
-        return http
+    SecurityFilterChain securityFilterChain(HttpSecurity httpSecurity,
+            OpaqueTokenIntrospector opaqueTokenIntrospector) throws Exception {
+        return httpSecurity
                 .csrf(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -30,7 +31,7 @@ class SecurityConfig {
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.opaqueToken(opaque -> opaque
                         .introspector(token -> {
-                            var principal = introspector.introspect(token);
+                            var principal = opaqueTokenIntrospector.introspect(token);
                             return new DefaultOAuth2AuthenticatedPrincipal(principal.getName(), principal.getAttributes(),
                                     List.of(new SimpleGrantedAuthority("ROLE_" + principal.getAttribute("role"))));
                         })))

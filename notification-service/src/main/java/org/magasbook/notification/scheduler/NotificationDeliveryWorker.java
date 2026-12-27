@@ -20,17 +20,20 @@ import org.springframework.transaction.support.TransactionTemplate;
 @EnableScheduling
 public class NotificationDeliveryWorker {
     private static final int MAX_RETRIES = 3;
-    private final NotificationDeliveryRepository deliveries;
-    private final NotificationService notifications;
-    private final TransactionTemplate transactions;
+    private final NotificationDeliveryRepository notificationDeliveryRepository;
+    private final NotificationService notificationService;
+    private final TransactionTemplate transactionTemplate;
     private final List<String> channels;
 
-    public NotificationDeliveryWorker(NotificationDeliveryRepository deliveries, NotificationService notifications,
-                                      TransactionTemplate transactions, NotificationFactory factory) {
-        this.deliveries = deliveries;
-        this.notifications = notifications;
-        this.transactions = transactions;
-        this.channels = factory.availableChannels().stream().map(Enum::name).toList();
+    public NotificationDeliveryWorker(
+            NotificationDeliveryRepository notificationDeliveryRepository,
+            NotificationService notificationService,
+            TransactionTemplate transactionTemplate,
+            NotificationFactory notificationFactory) {
+        this.notificationDeliveryRepository = notificationDeliveryRepository;
+        this.notificationService = notificationService;
+        this.transactionTemplate = transactionTemplate;
+        this.channels = notificationFactory.availableChannels().stream().map(Enum::name).toList();
     }
 
     @Scheduled(fixedDelayString = "${app.delivery.poll-delay}")
@@ -38,13 +41,13 @@ public class NotificationDeliveryWorker {
         if (channels.isEmpty()) {
             return;
         }
-        transactions.executeWithoutResult(transaction ->
-                deliveries.lockNext(channels, LocalDateTime.now()).ifPresent(this::deliver));
+        transactionTemplate.executeWithoutResult(transaction ->
+                notificationDeliveryRepository.lockNext(channels, LocalDateTime.now()).ifPresent(this::deliver));
     }
 
     private void deliver(NotificationDeliveryEntity delivery) {
         try {
-            if (notifications.send(delivery.getChannel(), delivery.getNotification())) {
+            if (notificationService.send(delivery.getChannel(), delivery.getNotification())) {
                 delivery.setStatus(NotificationStatus.SENT);
                 delivery.setSentAt(LocalDateTime.now());
                 delivery.setNextAttemptAt(null);

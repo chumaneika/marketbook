@@ -20,17 +20,17 @@ import tools.jackson.databind.JsonNode;
 @Component
 @ConditionalOnProperty(name = "app.telegram.enabled", havingValue = "true")
 public class TelegramNotificationStrategy implements NotificationStrategy {
-    private final RestClient client;
+    private final RestClient restClient;
     private final URI sendMessageUri;
 
     public TelegramNotificationStrategy(@Value("${app.telegram.bot-token}") String token,
                                         @Value("${app.telegram.base-url:https://api.telegram.org}") String baseUrl) {
         Assert.isTrue(token.matches("[0-9]+:[A-Za-z0-9_-]+"), "Set a valid TELEGRAM_BOT_TOKEN");
         sendMessageUri = URI.create(baseUrl).resolve("/bot" + token + "/sendMessage");
-        var http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-        var requests = new JdkClientHttpRequestFactory(http);
-        requests.setReadTimeout(Duration.ofSeconds(10));
-        client = RestClient.builder().requestFactory(requests).build();
+        var httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        var requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(Duration.ofSeconds(10));
+        restClient = RestClient.builder().requestFactory(requestFactory).build();
     }
 
     @Override
@@ -41,7 +41,7 @@ public class TelegramNotificationStrategy implements NotificationStrategy {
     @Override
     public void send(NotificationEntity entity, String destination) {
         String text = entity.getTitle() + "\n\n" + entity.getMessage();
-        client.post().uri(sendMessageUri)
+        restClient.post().uri(sendMessageUri)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("chat_id", Long.parseLong(destination), "text", text))
                 .exchange((request, response) -> {

@@ -24,10 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class NotificationService {
 
-    private final NotificationFactory factory;
-    private final NotificationRepository repository;
-    private final NotificationRecipientRepository recipients;
-    private final NotificationDeliveryRepository deliveries;
+    private final NotificationFactory notificationFactory;
+    private final NotificationRepository notificationRepository;
+    private final NotificationRecipientRepository notificationRecipientRepository;
+    private final NotificationDeliveryRepository notificationDeliveryRepository;
 
     @Transactional
     public void updateContacts(UserContactsUpdatedEvent event) {
@@ -36,17 +36,17 @@ public class NotificationService {
             return;
         }
         recipient.replaceContacts(event.version(), event.contacts());
-        deliveries.cancelRemovedChannels(event.userUuid(), recipient.getId());
+        notificationDeliveryRepository.cancelRemovedChannels(event.userUuid(), recipient.getId());
         if (!event.contacts().isEmpty()) {
-            repository.findWaitingForContacts(event.userUuid(), LocalDateTime.now().minusDays(1))
+            notificationRepository.findWaitingForContacts(event.userUuid(), LocalDateTime.now().minusDays(1))
                     .forEach(notification -> addDeliveries(notification, event.contacts()));
         }
     }
 
     // Both Kafka topics can arrive first. Serialize contact and notification changes per user.
     private NotificationRecipientEntity lockRecipient(UUID userUuid) {
-        recipients.insertIfAbsent(userUuid);
-        return recipients.findByUserUuid(userUuid);
+        notificationRecipientRepository.insertIfAbsent(userUuid);
+        return notificationRecipientRepository.findByUserUuid(userUuid);
     }
 
     @Transactional
@@ -63,7 +63,7 @@ public class NotificationService {
 
     private void createNotification(UUID userId, UUID sourceId, NotificationType type, String title, String message) {
         var recipient = lockRecipient(userId);
-        if (repository.existsByTypeAndSourceUuid(type, sourceId)) {
+        if (notificationRepository.existsByTypeAndSourceUuid(type, sourceId)) {
             return;
         }
 
@@ -74,7 +74,7 @@ public class NotificationService {
         notification.setTitle(title);
         notification.setMessage(message);
         addDeliveries(notification, recipient.getContacts());
-        repository.save(notification);
+        notificationRepository.save(notification);
     }
 
     private void addDeliveries(NotificationEntity notification, Set<NotificationContact> contacts) {
@@ -86,11 +86,11 @@ public class NotificationService {
     }
 
     public boolean send(NotificationChannel channel, NotificationEntity message) {
-        var destination = recipients.findDestination(message.getUserUuid(), channel);
+        var destination = notificationRecipientRepository.findDestination(message.getUserUuid(), channel);
         if (destination.isEmpty()) {
             return false;
         }
-        var strategy = factory.getStrategy(channel);
+        var strategy = notificationFactory.getStrategy(channel);
         try {
             strategy.send(message, destination.get());
         } catch (NotificationDeliveryException exception) {

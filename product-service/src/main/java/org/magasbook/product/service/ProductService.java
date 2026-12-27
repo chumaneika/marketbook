@@ -32,7 +32,7 @@ public class ProductService {
     private final CategoryRepository categoryRepository;
     private final ProductMapper productMapper;
     private final ProductOutOfStockPublisher productOutOfStockPublisher;
-    private final ApplicationEventPublisher eventPublisher;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     @Transactional
     public ProductResponse createProduct(CreateProductRequest request) {
@@ -64,7 +64,7 @@ public class ProductService {
         save(product);
         int currentQuantity = product.getQuantity();
         if (previousQuantity <= 0 && currentQuantity > 0) {
-            eventPublisher.publishEvent(new ProductBackInStockEvent(productId, currentQuantity));
+            applicationEventPublisher.publishEvent(new ProductBackInStockEvent(productId, currentQuantity));
         }
     }
 
