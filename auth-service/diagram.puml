@@ -1,0 +1,70 @@
+@startuml
+!pragma layout smetana
+hide empty members
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #52637A
+skinparam class {
+    BackgroundColor #F5F8FC
+    BorderColor #566B87
+    BackgroundColor<<Entity>> #DCF4EB
+    BackgroundColor<<Kafka>> #FFF0CD
+    BackgroundColor<<Service>> #DDEAFF
+    BackgroundColor<<HTTP>> #EFE7FF
+}
+title auth-service · Учётные записи и токены
+
+class AuthController <<HTTP>>
+class AccountRoleController <<HTTP>>
+class TokenIntrospectionController <<HTTP>> {
+    introspect()
+}
+class AuthService <<Service>> {
+    +register(phoneNumber, password)
+    +login(phoneNumber, password) : TokenResponse
+    +refresh(refreshToken) : TokenResponse
+}
+class AccountRoleService <<Service>> {
+    +assignRole(callerAccountId, adminId, userId)
+}
+class AccessTokenIssuer {
+    +issue(account, now) : String
+}
+interface JwtEncoder
+interface JwtDecoder
+interface PasswordEncoder
+interface AuthAccountRepository
+interface RefreshSessionRepository
+class AuthAccount <<Entity>> {
+    id : UUID
+    internalId : Long
+    phoneNumber : String
+    passwordHash : String
+    role : String
+    +toggleAdminRole()
+}
+class RefreshSession <<Entity>> {
+    id : UUID
+    internalId : Long
+    tokenHash : String
+    expiresAt : Instant
+    +rotate(newTokenHash)
+}
+class AccountRegisteredPublisher <<Kafka>> {
+    auth.account.registered
+}
+
+AuthController --> AuthService
+AccountRoleController --> AccountRoleService
+TokenIntrospectionController --> JwtDecoder
+AccountRoleService --> AuthAccountRepository
+AuthService --> AuthAccountRepository
+AuthService --> RefreshSessionRepository
+AuthService --> PasswordEncoder
+AuthService --> AccessTokenIssuer
+AccessTokenIssuer --> JwtEncoder
+AuthService ..> AccountRegisteredPublisher : AccountRegisteredEvent\nпосле коммита
+AuthAccountRepository ..> AuthAccount
+RefreshSessionRepository ..> RefreshSession
+AuthAccount "1" -- "0..*" RefreshSession : account
+@enduml

@@ -1,0 +1,77 @@
+@startuml
+!pragma layout smetana
+hide empty members
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #52637A
+skinparam class {
+    BackgroundColor #F5F8FC
+    BorderColor #566B87
+    BackgroundColor<<Entity>> #DCF4EB
+    BackgroundColor<<Kafka>> #FFF0CD
+    BackgroundColor<<Service>> #DDEAFF
+    BackgroundColor<<HTTP>> #EFE7FF
+}
+title order-service · Корзина и завершение заказа
+
+class OrderController <<HTTP>>
+class ProductOutOfStockListener <<Kafka>> {
+    product.out-of-stock
+}
+class ProductBackInStockListener <<Kafka>> {
+    product.back-in-stock
+}
+class OrderService <<Service>> {
+    +getCart(ownerId)
+    +addItem(ownerId, token, request)
+    +getProductsCurrentCart(callerId, userId)
+    +cleanCart(ownerId, orderId)
+    +archiveOrder(ownerId, orderId)
+    +markProductOutOfStock(productId)
+    +markProductBackInStock(productId)
+}
+class ProductClient <<HTTP>> {
+    +getProduct(productId, token)
+}
+class OrderCompletedPublisher <<Kafka>> {
+    order.completed
+}
+interface OrderMapper
+interface OrderRepository
+interface OrderItemRepository
+class OrderEntity <<Entity>> {
+    id : Long
+    uuid : UUID
+    userUuid : UUID
+    cost : Long
+    status : StatusOrder
+}
+enum StatusOrder {
+    WAITING
+    COMPLETED
+}
+class OrderItemEntity <<Entity>> {
+    id : Long
+    uuid : UUID
+    productUuid : UUID
+    productTitle : String
+    productAuthor : String
+    productPhoto : String
+    productWeight : Double
+    unitPrice : Integer
+    quantity : Integer
+    available : boolean
+}
+
+OrderController --> OrderService
+ProductOutOfStockListener --> OrderService
+ProductBackInStockListener --> OrderService
+OrderService --> ProductClient : product-service
+OrderService --> OrderMapper
+OrderService --> OrderRepository
+OrderService ..> OrderCompletedPublisher : OrderCompletedEvent\nпосле коммита
+OrderRepository ..> OrderEntity
+OrderItemRepository ..> OrderItemEntity
+OrderEntity --> StatusOrder
+OrderEntity "1" *-- "0..*" OrderItemEntity : orderItems
+@enduml

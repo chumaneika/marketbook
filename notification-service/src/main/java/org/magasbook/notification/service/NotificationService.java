@@ -1,13 +1,21 @@
 package org.magasbook.notification.service;
 
+import java.time.LocalDateTime;
+import java.util.Set;
 import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
+import org.magasbook.notification.dto.kafka.UserContactsUpdatedEvent;
+import org.magasbook.notification.exception.NotificationDeliveryException;
 import org.magasbook.notification.factory.NotificationFactory;
 import org.magasbook.notification.model.NotificationChannel;
+import org.magasbook.notification.model.NotificationContact;
 import org.magasbook.notification.model.NotificationDeliveryEntity;
 import org.magasbook.notification.model.NotificationEntity;
+import org.magasbook.notification.model.NotificationRecipientEntity;
 import org.magasbook.notification.model.NotificationType;
+import org.magasbook.notification.repository.NotificationDeliveryRepository;
+import org.magasbook.notification.repository.NotificationRecipientRepository;
 import org.magasbook.notification.repository.NotificationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +26,28 @@ public class NotificationService {
 
     private final NotificationFactory factory;
     private final NotificationRepository repository;
+    private final NotificationRecipientRepository recipients;
+    private final NotificationDeliveryRepository deliveries;
+
+    @Transactional
+    public void updateContacts(UserContactsUpdatedEvent event) {
+        var recipient = lockRecipient(event.userUuid());
+        if (event.version() <= recipient.getContactsVersion()) {
+            return;
+        }
+        recipient.replaceContacts(event.version(), event.contacts());
+        deliveries.cancelRemovedChannels(event.userUuid(), recipient.getId());
+        if (!event.contacts().isEmpty()) {
+            repository.findWaitingForContacts(event.userUuid(), LocalDateTime.now().minusDays(1))
+                    .forEach(notification -> addDeliveries(notification, event.contacts()));
+        }
+    }
+
+    // Both Kafka topics can arrive first. Serialize contact and notification changes per user.
+    private NotificationRecipientEntity lockRecipient(UUID userUuid) {
+        recipients.insertIfAbsent(userUuid);
+        return recipients.findByUserUuid(userUuid);
+    }
 
     @Transactional
     public void accountRegistered(UUID accountId) {
@@ -32,6 +62,7 @@ public class NotificationService {
     }
 
     private void createNotification(UUID userId, UUID sourceId, NotificationType type, String title, String message) {
+        var recipient = lockRecipient(userId);
         if (repository.existsByTypeAndSourceUuid(type, sourceId)) {
             return;
         }
@@ -42,15 +73,31 @@ public class NotificationService {
         notification.setType(type);
         notification.setTitle(title);
         notification.setMessage(message);
-        for (var channel : NotificationChannel.values()) {
-            var delivery = new NotificationDeliveryEntity();
-            delivery.setChannel(channel);
-            notification.addDelivery(delivery);
-        }
+        addDeliveries(notification, recipient.getContacts());
         repository.save(notification);
     }
 
-    public void send(NotificationChannel channel, NotificationEntity message) {
-        factory.getStrategy(channel).send(message);
+    private void addDeliveries(NotificationEntity notification, Set<NotificationContact> contacts) {
+        for (var contact : contacts) {
+            var delivery = new NotificationDeliveryEntity();
+            delivery.setChannel(contact.channel());
+            notification.addDelivery(delivery);
+        }
+    }
+
+    public boolean send(NotificationChannel channel, NotificationEntity message) {
+        var destination = recipients.findDestination(message.getUserUuid(), channel);
+        if (destination.isEmpty()) {
+            return false;
+        }
+        var strategy = factory.getStrategy(channel);
+        try {
+            strategy.send(message, destination.get());
+        } catch (NotificationDeliveryException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new NotificationDeliveryException(exception);
+        }
+        return true;
     }
 }

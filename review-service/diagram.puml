@@ -1,0 +1,62 @@
+@startuml
+!pragma layout smetana
+hide empty members
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #52637A
+skinparam class {
+    BackgroundColor #F5F8FC
+    BorderColor #566B87
+    BackgroundColor<<Entity>> #DCF4EB
+    BackgroundColor<<Kafka>> #FFF0CD
+    BackgroundColor<<Service>> #DDEAFF
+    BackgroundColor<<HTTP>> #EFE7FF
+}
+title review-service · Отзывы и история покупок
+
+class ReviewController <<HTTP>>
+class ReviewService <<Service>> {
+    +createReview(authorId, token, request)
+    +getReview(reviewId)
+    +updateReview(authorId, request)
+}
+class ProductClient <<HTTP>> {
+    +requireProduct(productId, token)
+}
+interface ReviewMapper
+interface ReviewRepository {
+    findByUuid(uuid)
+}
+class ReviewEntity <<Entity>> {
+    id : Long
+    uuid : UUID
+    userUuid : UUID
+    productUuid : UUID
+    title : String
+    description : String
+    rating : Byte
+}
+class OrderCompletedListener <<Kafka>> {
+    order.completed
+}
+class PurchaseService <<Service>> {
+    +recordOrder(event)
+}
+class "completed_order_products" as Purchases <<PostgreSQL>> {
+    order_uuid : uuid
+    buyer_uuid : uuid
+    product_uuid : uuid
+}
+
+ReviewController --> ReviewService
+ReviewService --> ReviewRepository
+ReviewService --> ProductClient : product-service
+ReviewService --> ReviewMapper
+ReviewMapper ..> ReviewEntity
+ReviewRepository ..> ReviewEntity
+OrderCompletedListener --> PurchaseService : OrderCompletedEvent
+PurchaseService --> Purchases : INSERT ON CONFLICT DO NOTHING
+note bottom of ReviewEntity
+  Рейтинг от 1 до 5.
+end note
+@enduml

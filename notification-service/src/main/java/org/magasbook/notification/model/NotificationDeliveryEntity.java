@@ -50,6 +50,9 @@ public class NotificationDeliveryEntity {
     @Column(name = "retry_count", nullable = false)
     private int retryCount;
 
+    @Column(name = "next_attempt_at")
+    private LocalDateTime nextAttemptAt;
+
     @Column(name = "sent_at")
     private LocalDateTime sentAt;
 }

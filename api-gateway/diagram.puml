@@ -1,0 +1,74 @@
+@startuml
+!pragma layout smetana
+hide empty members
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #52637A
+skinparam class {
+    BackgroundColor #F5F8FC
+    BorderColor #566B87
+    BackgroundColor<<Entity>> #DCF4EB
+    BackgroundColor<<Kafka>> #FFF0CD
+    BackgroundColor<<Service>> #DDEAFF
+    BackgroundColor<<HTTP>> #EFE7FF
+}
+title api-gateway · Маршрутизация и проверка доступа
+
+class ApiGatewayApplication
+class SecurityConfig {
+    securityWebFilterChain()
+}
+interface ReactiveOpaqueTokenIntrospector
+class GatewayRoutes {
+    routes() : RouteLocator
+}
+class GlobalErrorHandler {
+    +handle(exchange, exception)
+}
+interface WebExceptionHandler
+class ErrorResponse <<record>> {
+    timestamp : Instant
+    status : int
+    code : String
+    message : String
+    path : String
+}
+class "auth-service" as Auth <<HTTP>> {
+    /auth/**
+    /api/v1/users/assign-role/**
+    /openapi/auth
+}
+class "user-service" as Users <<HTTP>> {
+    /api/v1/users/**
+    /openapi/user
+}
+class "order-service" as Orders <<HTTP>> {
+    /api/v1/orders/**
+    /openapi/order
+}
+class "product-service" as Products <<HTTP>> {
+    /api/v1/products/**
+    /openapi/product
+}
+class "review-service" as Reviews <<HTTP>> {
+    /api/v1/review/**
+    /openapi/review
+}
+
+ApiGatewayApplication ..> SecurityConfig
+ApiGatewayApplication ..> GatewayRoutes
+ApiGatewayApplication ..> GlobalErrorHandler
+SecurityConfig --> ReactiveOpaqueTokenIntrospector
+ReactiveOpaqueTokenIntrospector ..> Auth : POST /internal/tokens/introspect
+GatewayRoutes --> Auth
+GatewayRoutes --> Users
+GatewayRoutes --> Orders
+GatewayRoutes --> Products
+GatewayRoutes --> Reviews
+WebExceptionHandler <|.. GlobalErrorHandler
+GlobalErrorHandler ..> ErrorResponse
+note bottom of GatewayRoutes
+  assign-role проверяется до общего маршрута users.
+  /openapi/* перенаправляется на /v3/api-docs.
+end note
+@enduml

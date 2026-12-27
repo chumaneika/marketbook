@@ -1,0 +1,121 @@
+@startuml
+!pragma layout smetana
+hide empty members
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #52637A
+skinparam class {
+    BackgroundColor #F5F8FC
+    BorderColor #566B87
+    BackgroundColor<<Entity>> #DCF4EB
+    BackgroundColor<<Kafka>> #FFF0CD
+    BackgroundColor<<Service>> #DDEAFF
+    BackgroundColor<<HTTP>> #EFE7FF
+}
+title notification-service · Контакты и доставка уведомлений
+
+class AccountRegisteredListener <<Kafka>> {
+    auth.account.registered
+}
+class OrderCompletedListener <<Kafka>> {
+    order.completed
+}
+class UserContactsUpdatedListener <<Kafka>> {
+    user.contacts.updated
+}
+class NotificationDeliveryWorker {
+    +deliverNext()
+}
+class NotificationService <<Service>> {
+    +accountRegistered(accountId)
+    +orderCompleted(userId, orderId)
+    +updateContacts(event)
+    +send(channel, message) : boolean
+}
+interface NotificationRecipientRepository
+interface NotificationRepository
+interface NotificationDeliveryRepository {
+    lockNext(channels, now)
+    cancelRemovedChannels(userUuid, recipientId)
+}
+class NotificationRecipientEntity <<Entity>> {
+    id : Long
+    userUuid : UUID
+    contactsVersion : long
+    +replaceContacts(version, snapshot)
+}
+class NotificationContact <<Embeddable>> {
+    channel : NotificationChannel
+    destination : String
+}
+class NotificationEntity <<Entity>> {
+    id : Long
+    uuid : UUID
+    userUuid : UUID
+    sourceUuid : UUID
+    title : String
+    message : String
+    type : NotificationType
+    createdAt : LocalDateTime
+}
+class NotificationDeliveryEntity <<Entity>> {
+    id : Long
+    uuid : UUID
+    channel : NotificationChannel
+    status : NotificationStatus
+    retryCount : int
+    nextAttemptAt : LocalDateTime
+    sentAt : LocalDateTime
+}
+enum NotificationType {
+    ACCOUNT_REGISTERED
+    ORDER_COMPLETED
+}
+enum NotificationStatus {
+    PENDING
+    SENT
+    CANCELLED
+    FAILED
+}
+enum NotificationChannel {
+    EMAIL
+    TELEGRAM
+}
+class NotificationFactory {
+    +availableChannels()
+    +getStrategy(channel)
+}
+interface NotificationStrategy {
+    +getChannel()
+    +send(entity, destination)
+}
+class EmailNotificationStrategy
+class TelegramNotificationStrategy
+class "Telegram Bot API" as TelegramApi <<HTTP>>
+interface JavaMailSender
+
+AccountRegisteredListener --> NotificationService
+OrderCompletedListener --> NotificationService
+UserContactsUpdatedListener --> NotificationService
+NotificationDeliveryWorker --> NotificationService
+NotificationDeliveryWorker --> NotificationDeliveryRepository
+NotificationDeliveryWorker --> NotificationFactory
+NotificationService --> NotificationFactory
+NotificationService --> NotificationRepository
+NotificationService --> NotificationRecipientRepository
+NotificationService --> NotificationDeliveryRepository
+NotificationRecipientRepository ..> NotificationRecipientEntity
+NotificationRepository ..> NotificationEntity
+NotificationDeliveryRepository ..> NotificationDeliveryEntity
+NotificationRecipientEntity "1" *-- "0..*" NotificationContact : contacts
+NotificationEntity "1" *-- "0..*" NotificationDeliveryEntity : deliveries
+NotificationEntity --> NotificationType
+NotificationDeliveryEntity --> NotificationStatus
+NotificationDeliveryEntity --> NotificationChannel
+NotificationContact --> NotificationChannel
+NotificationFactory o-- "0..*" NotificationStrategy
+NotificationStrategy <|.. EmailNotificationStrategy
+NotificationStrategy <|.. TelegramNotificationStrategy
+EmailNotificationStrategy --> JavaMailSender
+TelegramNotificationStrategy --> TelegramApi : POST sendMessage
+@enduml

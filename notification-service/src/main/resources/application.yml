@@ -1,10 +1,33 @@
 app:
+  delivery:
+    poll-delay: ${app.email.poll-delay:1s}
+  telegram:
+    enabled: ${TELEGRAM_ENABLED:false}
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+  email:
+    enabled: ${EMAIL_ENABLED:false}
+    from: ${SMTP_FROM:${SMTP_USERNAME:}}
   kafka:
     topics:
       account-registered: auth.account.registered
+      user-contacts-updated: user.contacts.updated
       order-completed: order.completed
 
 spring:
+  mail:
+    host: ${SMTP_HOST:}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${SMTP_AUTH:true}
+      mail.smtp.starttls.enable: ${SMTP_STARTTLS:true}
+      mail.smtp.starttls.required: ${SMTP_STARTTLS:true}
+      mail.smtp.ssl.enable: ${SMTP_SSL:false}
+      mail.smtp.ssl.checkserveridentity: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   application:
     name: notification-service
   datasource:
@@ -30,3 +53,8 @@ spring:
 
 server:
   port: 8086
+
+management:
+  health:
+    mail:
+      enabled: false

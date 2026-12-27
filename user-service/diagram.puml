@@ -1,0 +1,83 @@
+@startuml
+!pragma layout smetana
+hide empty members
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #52637A
+skinparam class {
+    BackgroundColor #F5F8FC
+    BorderColor #566B87
+    BackgroundColor<<Entity>> #DCF4EB
+    BackgroundColor<<Kafka>> #FFF0CD
+    BackgroundColor<<Service>> #DDEAFF
+    BackgroundColor<<HTTP>> #EFE7FF
+}
+title user-service · Профиль и контакты
+
+class UserController <<HTTP>>
+class AccountRegisteredListener <<Kafka>> {
+    auth.account.registered
+}
+class UserService <<Service>> {
+    +createProfileDraft(accountId)
+    +createProfile(accountId, request)
+    +getProfile(callerAccountId, accountId)
+    +updateProfile(callerAccountId, request)
+}
+interface UserMapper
+interface UserRepository {
+    findByUuid(uuid)
+    findForUpdateByUuid(uuid)
+    insertDraftIfAbsent(uuid)
+}
+class UserEntity <<Entity>> {
+    id : Long
+    uuid : UUID
+    nickname : String
+    age : Byte
+    email : String
+    telegramChatId : Long
+    markedProductUuids : Set<UUID>
+}
+class Fullname <<Embeddable>> {
+    name : String
+    surname : String
+}
+enum Preferences {
+    FICTION
+    NON_FICTION
+    CHILD_FICTION
+    EDUCATION
+    HOBBY
+    HEALTH
+    ART_CULTURE
+    RELIGION
+}
+class "contact_outbox" as Outbox <<PostgreSQL>> {
+    version : bigint
+    user_uuid : uuid
+    email : varchar
+    telegram_chat_id : bigint
+}
+class UserContactsUpdatedPublisher <<Kafka>> {
+    user.contacts.updated
+    +publishPending()
+}
+class UserContactsUpdatedEvent <<record>> {
+    userUuid : UUID
+    version : long
+    contacts : Set<Contact>
+}
+
+AccountRegisteredListener --> UserService : createProfileDraft
+UserController --> UserService
+UserService --> UserMapper
+UserService --> UserRepository
+UserMapper ..> UserEntity
+UserRepository ..> UserEntity
+UserEntity *-- "0..1" Fullname
+UserEntity --> "0..*" Preferences
+UserEntity ..> Outbox : триггер users_contacts_changed
+UserContactsUpdatedPublisher --> Outbox : читает и подтверждает
+UserContactsUpdatedPublisher ..> UserContactsUpdatedEvent
+@enduml

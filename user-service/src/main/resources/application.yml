@@ -2,6 +2,7 @@ app:
   kafka:
     topics:
       account-registered: auth.account.registered
+      user-contacts-updated: user.contacts.updated
 
 spring:
   kafka:

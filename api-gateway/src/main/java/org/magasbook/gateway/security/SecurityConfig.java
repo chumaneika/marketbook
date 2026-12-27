@@ -23,6 +23,8 @@ class SecurityConfig {
                 .authorizeExchange(requests -> requests
                         .pathMatchers("/internal/**").denyAll()
                         .pathMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/webjars/swagger-ui/**",
+                                "/v3/api-docs/swagger-config", "/openapi/*").permitAll()
                         .pathMatchers(HttpMethod.POST, "/auth/login", "/auth/register", "/auth/refresh").permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.opaqueToken(opaque -> opaque

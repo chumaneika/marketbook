@@ -43,6 +43,7 @@ public class UserService {
         user.setAge(request.age());
         user.setNickname(request.nickname());
         user.setEmail(request.email());
+        user.setTelegramChatId(request.telegramChatId());
         if (request.preferences() != null) {
             user.getPreferences().addAll(request.preferences());
         }
@@ -57,15 +58,20 @@ public class UserService {
 
     @Transactional
     public void updateProfile(UUID callerAccountId, UpdateUserRequest request) {
-        requireOwner(callerAccountId, request.id());
-        UserEntity user = profileForUpdate(request.id());
-        user.setFullname(userMapper.toModel(request.fullname()));
-        user.setNickname(request.nickname());
-        user.setAge(request.age());
-        user.setEmail(request.email());
-        if (request.preferences() != null) {
+        requireOwner(callerAccountId, request.getId());
+        UserEntity user = profileForUpdate(request.getId());
+        user.setFullname(userMapper.toModel(request.getFullname()));
+        user.setNickname(request.getNickname());
+        user.setAge(request.getAge());
+        if (request.isEmailProvided()) {
+            user.setEmail(request.getEmail());
+        }
+        if (request.isTelegramChatIdProvided()) {
+            user.setTelegramChatId(request.getTelegramChatId());
+        }
+        if (request.getPreferences() != null) {
             user.getPreferences().clear();
-            user.getPreferences().addAll(request.preferences());
+            user.getPreferences().addAll(request.getPreferences());
         }
         save(user);
     }

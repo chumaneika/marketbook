@@ -22,6 +22,16 @@ class GatewayRoutes {
                 .route("order", route -> route.path("/api/v1/orders/**").uri(orderServiceUrl))
                 .route("product", route -> route.path("/api/v1/products/**").uri(productServiceUrl))
                 .route("review", route -> route.path("/api/v1/review/**").uri(reviewServiceUrl))
+                .route("auth-openapi", route -> route.path("/openapi/auth")
+                        .filters(filters -> filters.setPath("/v3/api-docs")).uri(authServiceUrl))
+                .route("user-openapi", route -> route.path("/openapi/user")
+                        .filters(filters -> filters.setPath("/v3/api-docs")).uri(userServiceUrl))
+                .route("order-openapi", route -> route.path("/openapi/order")
+                        .filters(filters -> filters.setPath("/v3/api-docs")).uri(orderServiceUrl))
+                .route("product-openapi", route -> route.path("/openapi/product")
+                        .filters(filters -> filters.setPath("/v3/api-docs")).uri(productServiceUrl))
+                .route("review-openapi", route -> route.path("/openapi/review")
+                        .filters(filters -> filters.setPath("/v3/api-docs")).uri(reviewServiceUrl))
                 .build();
     }
 }

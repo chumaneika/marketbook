@@ -1,0 +1,76 @@
+@startuml
+!pragma layout smetana
+hide empty members
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #52637A
+skinparam class {
+    BackgroundColor #F5F8FC
+    BorderColor #566B87
+    BackgroundColor<<Entity>> #DCF4EB
+    BackgroundColor<<Kafka>> #FFF0CD
+    BackgroundColor<<Service>> #DDEAFF
+    BackgroundColor<<HTTP>> #EFE7FF
+}
+title product-service · Каталог и наличие товаров
+
+class ProductController <<HTTP>>
+class ProductScheduler {
+    +checkStock()
+}
+class ProductService <<Service>> {
+    +createCategory(request)
+    +getCategory(categoryId)
+    +createProduct(request)
+    +updateProduct(request)
+    +getProduct(productId)
+    +changeStatus(productId, status)
+    +checkStock()
+}
+interface ProductMapper
+interface ProductRepository
+interface CategoryRepository
+class ProductEntity <<Entity>> {
+    id : Long
+    uuid : UUID
+    title : String
+    author : String
+    description : String
+    price : Integer
+    quantity : Integer
+    weight : Double
+    photo : String
+    createdAt : Instant
+    status : StatusProduct
+}
+enum StatusProduct {
+    ACTIVE
+    INACTIVE
+    ARCHIVED
+    DELETED
+}
+class CategoryEntity <<Entity>> {
+    id : Long
+    uuid : UUID
+    title : String
+}
+class ProductOutOfStockPublisher <<Kafka>> {
+    product.out-of-stock
+}
+class ProductBackInStockPublisher <<Kafka>> {
+    product.back-in-stock
+}
+
+ProductController --> ProductService
+ProductScheduler --> ProductService : checkStock
+ProductService --> ProductMapper
+ProductService --> ProductRepository
+ProductService --> CategoryRepository
+ProductRepository ..> ProductEntity
+CategoryRepository ..> CategoryEntity
+ProductEntity "0..*" --> "0..1" CategoryEntity : category
+CategoryEntity "0..*" --> "0..1" CategoryEntity : parent
+ProductEntity --> StatusProduct
+ProductService --> ProductOutOfStockPublisher : publish
+ProductService ..> ProductBackInStockPublisher : ProductBackInStockEvent\nпосле коммита
+@enduml

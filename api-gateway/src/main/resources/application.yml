@@ -15,3 +15,17 @@ management:
     web:
       exposure:
         include: health,info
+
+springdoc:
+  swagger-ui:
+    urls:
+      - name: auth-service
+        url: /openapi/auth
+      - name: user-service
+        url: /openapi/user
+      - name: order-service
+        url: /openapi/order
+      - name: product-service
+        url: /openapi/product
+      - name: review-service
+        url: /openapi/review

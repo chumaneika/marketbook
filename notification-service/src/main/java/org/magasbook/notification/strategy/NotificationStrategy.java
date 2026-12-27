@@ -7,6 +7,6 @@ public interface NotificationStrategy {
 
     NotificationChannel getChannel();
 
-    void send(NotificationEntity entity);
+    void send(NotificationEntity entity, String destination);
 
 }

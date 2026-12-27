@@ -16,5 +16,6 @@ public record CreateUserRequest(
         @NotBlank @Size(min = 5, max = 25) String nickname,
         @NotNull @Min(14) @Max(120) Byte age,
         @Size(max = 50) List<@NotNull Preferences> preferences,
-        @Email @Size(min = 1, max = 255) String email) {
+        @Email @Size(min = 1, max = 255) String email,
+        Long telegramChatId) {
 }

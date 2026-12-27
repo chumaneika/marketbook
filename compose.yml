@@ -119,6 +119,17 @@ services:
       args:
         SERVICE: notification-service
     environment:
+      EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
+      TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-${SMTP_USERNAME:-}}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       DB_URL: jdbc:postgresql://notification-db:5432/notification_db
       DB_USER: ${DB_USER:-bookmarket}
