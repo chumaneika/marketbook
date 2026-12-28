@@ -1,6 +1,8 @@
 package org.magasbook.user.kafka.listener;
 
 import lombok.RequiredArgsConstructor;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.magasbook.messaging.EventInbox;
 import org.magasbook.user.dto.kafka.AccountRegisteredEvent;
 import org.magasbook.user.service.UserService;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -10,12 +12,15 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 @RequiredArgsConstructor
 public class AccountRegisteredListener {
+    private final EventInbox eventInbox;
     private final ObjectMapper objectMapper;
     private final UserService userService;
 
     @KafkaListener(topics = "#{@accountRegisteredTopic.name()}")
-    public void onAccountRegistered(String payload) {
-        var event = objectMapper.readValue(payload, AccountRegisteredEvent.class);
-        userService.createProfileDraft(event.accountId());
+    public void onAccountRegistered(ConsumerRecord<String, String> record) {
+        eventInbox.process(record, () -> {
+            var event = objectMapper.readValue(record.value(), AccountRegisteredEvent.class);
+            userService.createProfileDraft(event.accountId());
+        });
     }
 }

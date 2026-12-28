@@ -1,5 +1,6 @@
 app:
   kafka:
+    order-outbox-poll-delay: 1s
     topics:
       order-completed: order.completed
       product-out-of-stock: product.out-of-stock
@@ -8,6 +9,10 @@ app:
 spring:
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
     admin:
       auto-create: true
       fail-fast: false

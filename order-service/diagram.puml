@@ -21,14 +21,15 @@ class ProductOutOfStockListener <<Kafka>> {
 class ProductBackInStockListener <<Kafka>> {
     product.back-in-stock
 }
+class OrderPersistenceService <<Service>>
 class OrderService <<Service>> {
     +getCart(ownerId)
     +addItem(ownerId, token, request)
     +getProductsCurrentCart(callerId, userId)
     +cleanCart(ownerId, orderId)
     +archiveOrder(ownerId, orderId)
-    +markProductOutOfStock(productId)
-    +markProductBackInStock(productId)
+    +markProductOutOfStock(productId, version)
+    +markProductBackInStock(productId, version)
 }
 class ProductClient <<HTTP>> {
     +getProduct(productId, token)
@@ -36,6 +37,10 @@ class ProductClient <<HTTP>> {
 class OrderCompletedPublisher <<Kafka>> {
     order.completed
 }
+class OutboxEventRepository
+class outbox_events <<PostgreSQL>>
+class product_stock_versions <<PostgreSQL>>
+OrderRepository --> product_stock_versions : версия и наличие
 interface OrderMapper
 interface OrderRepository
 interface OrderItemRepository
@@ -68,10 +73,21 @@ ProductOutOfStockListener --> OrderService
 ProductBackInStockListener --> OrderService
 OrderService --> ProductClient : product-service
 OrderService --> OrderMapper
-OrderService --> OrderRepository
-OrderService ..> OrderCompletedPublisher : OrderCompletedEvent\nпосле коммита
+OrderService --> OrderPersistenceService
+OrderPersistenceService --> OrderRepository
+OrderPersistenceService --> OutboxEventRepository : пишет в транзакции заказа
+OrderCompletedPublisher --> OutboxEventRepository : читает по расписанию
+OutboxEventRepository --> outbox_events
 OrderRepository ..> OrderEntity
 OrderItemRepository ..> OrderItemEntity
 OrderEntity --> StatusOrder
 OrderEntity "1" *-- "0..*" OrderItemEntity : orderItems
+
+class OutboxRelay <<Kafka>>
+OrderCompletedPublisher --> OutboxRelay : публикация и подтверждение
+class EventInbox
+class processed_events <<PostgreSQL>>
+EventInbox --> processed_events : topic + event_id
+ProductOutOfStockListener --> EventInbox : проверка повтора
+ProductBackInStockListener --> EventInbox : проверка повтора
 @enduml

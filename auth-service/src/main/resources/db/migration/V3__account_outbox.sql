@@ -1,0 +1,4 @@
+CREATE TABLE account_outbox (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    account_uuid UUID NOT NULL UNIQUE
+);

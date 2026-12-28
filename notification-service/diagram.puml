@@ -26,6 +26,7 @@ class UserContactsUpdatedListener <<Kafka>> {
 class NotificationDeliveryWorker {
     +deliverNext()
 }
+class NotificationPersistenceService <<Service>>
 class NotificationService <<Service>> {
     +accountRegistered(accountId)
     +orderCompleted(userId, orderId)
@@ -98,12 +99,13 @@ AccountRegisteredListener --> NotificationService
 OrderCompletedListener --> NotificationService
 UserContactsUpdatedListener --> NotificationService
 NotificationDeliveryWorker --> NotificationService
-NotificationDeliveryWorker --> NotificationDeliveryRepository
+NotificationDeliveryWorker --> NotificationPersistenceService
 NotificationDeliveryWorker --> NotificationFactory
 NotificationService --> NotificationFactory
-NotificationService --> NotificationRepository
-NotificationService --> NotificationRecipientRepository
-NotificationService --> NotificationDeliveryRepository
+NotificationService --> NotificationPersistenceService
+NotificationPersistenceService --> NotificationRepository
+NotificationPersistenceService --> NotificationRecipientRepository
+NotificationPersistenceService --> NotificationDeliveryRepository
 NotificationRecipientRepository ..> NotificationRecipientEntity
 NotificationRepository ..> NotificationEntity
 NotificationDeliveryRepository ..> NotificationDeliveryEntity
@@ -118,4 +120,11 @@ NotificationStrategy <|.. EmailNotificationStrategy
 NotificationStrategy <|.. TelegramNotificationStrategy
 EmailNotificationStrategy --> JavaMailSender
 TelegramNotificationStrategy --> TelegramApi : POST sendMessage
+
+class EventInbox
+class processed_events <<PostgreSQL>>
+EventInbox --> processed_events : topic + event_id
+AccountRegisteredListener --> EventInbox : проверка повтора
+OrderCompletedListener --> EventInbox : проверка повтора
+UserContactsUpdatedListener --> EventInbox : проверка повтора
 @enduml

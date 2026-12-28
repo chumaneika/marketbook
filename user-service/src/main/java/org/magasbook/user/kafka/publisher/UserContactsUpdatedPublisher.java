@@ -1,46 +1,41 @@
 package org.magasbook.user.kafka.publisher;
 
-import java.util.UUID;
-
 import org.apache.kafka.clients.admin.NewTopic;
+import org.magasbook.messaging.OutboxRelay;
 import org.magasbook.user.dto.kafka.UserContactsUpdatedEvent;
+import org.magasbook.user.repository.ContactOutboxRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
 @EnableScheduling
 public class UserContactsUpdatedPublisher {
-    private final JdbcTemplate jdbcTemplate;
-    private final KafkaTemplate<String, String> kafkaTemplate;
+    private final OutboxRelay outboxRelay;
+    private final ContactOutboxRepository contactOutboxRepository;
     private final ObjectMapper objectMapper;
     private final NewTopic userContactsUpdatedTopic;
 
-    public UserContactsUpdatedPublisher(JdbcTemplate jdbcTemplate, KafkaTemplate<String, String> kafkaTemplate,
+    public UserContactsUpdatedPublisher(OutboxRelay outboxRelay, ContactOutboxRepository contactOutboxRepository,
             ObjectMapper objectMapper, @Qualifier("userContactsUpdatedTopic") NewTopic userContactsUpdatedTopic) {
-        this.jdbcTemplate = jdbcTemplate;
-        this.kafkaTemplate = kafkaTemplate;
+        this.outboxRelay = outboxRelay;
+        this.contactOutboxRepository = contactOutboxRepository;
         this.objectMapper = objectMapper;
         this.userContactsUpdatedTopic = userContactsUpdatedTopic;
     }
 
     @Scheduled(fixedDelayString = "${app.kafka.contacts-poll-delay:1s}")
-    @Transactional
     public void publishPending() {
-        var events = jdbcTemplate.query("""
-                SELECT user_uuid, version, email, telegram_chat_id FROM contact_outbox
-                ORDER BY version LIMIT 50 FOR UPDATE
-                """, (row, index) -> UserContactsUpdatedEvent.from(row.getObject("user_uuid", UUID.class),
-                row.getLong("version"), row.getString("email"), row.getObject("telegram_chat_id", Long.class)));
-        for (var event : events) {
-            kafkaTemplate.send(userContactsUpdatedTopic.name(), event.userUuid().toString(),
-                    objectMapper.writeValueAsString(event)).join();
-            jdbcTemplate.update("DELETE FROM contact_outbox WHERE version = ?", event.version());
-        }
+        outboxRelay.publishPending(() -> contactOutboxRepository.lockNext().map(this::toMessage),
+                contactOutboxRepository::delete);
+    }
+
+    private OutboxRelay.Message toMessage(ContactOutboxRepository.ContactSnapshot snapshot) {
+        var event = UserContactsUpdatedEvent.from(snapshot.userUuid(), snapshot.version(),
+                snapshot.email(), snapshot.telegramChatId());
+        return new OutboxRelay.Message(event.version(), userContactsUpdatedTopic.name(),
+                event.userUuid().toString(), objectMapper.writeValueAsString(event));
     }
 }

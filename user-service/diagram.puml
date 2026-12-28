@@ -18,6 +18,7 @@ class UserController <<HTTP>>
 class AccountRegisteredListener <<Kafka>> {
     auth.account.registered
 }
+class UserPersistenceService <<Service>>
 class UserService <<Service>> {
     +createProfileDraft(accountId)
     +createProfile(accountId, request)
@@ -72,12 +73,22 @@ class UserContactsUpdatedEvent <<record>> {
 AccountRegisteredListener --> UserService : createProfileDraft
 UserController --> UserService
 UserService --> UserMapper
-UserService --> UserRepository
+UserService --> UserPersistenceService
+UserPersistenceService --> UserRepository
 UserMapper ..> UserEntity
 UserRepository ..> UserEntity
 UserEntity *-- "0..1" Fullname
 UserEntity --> "0..*" Preferences
 UserEntity ..> Outbox : триггер users_contacts_changed
-UserContactsUpdatedPublisher --> Outbox : читает и подтверждает
+class ContactOutboxRepository
+UserContactsUpdatedPublisher --> ContactOutboxRepository
+ContactOutboxRepository --> Outbox : читает и подтверждает
 UserContactsUpdatedPublisher ..> UserContactsUpdatedEvent
+
+class OutboxRelay <<Kafka>>
+UserContactsUpdatedPublisher --> OutboxRelay : публикация и подтверждение
+class EventInbox
+class processed_events <<PostgreSQL>>
+EventInbox --> processed_events : topic + event_id
+AccountRegisteredListener --> EventInbox : проверка повтора
 @enduml

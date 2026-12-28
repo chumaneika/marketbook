@@ -1,43 +1,31 @@
 package org.magasbook.order.kafka.publisher;
 
 import org.apache.kafka.clients.admin.NewTopic;
-import org.magasbook.order.dto.kafka.OrderCompletedEvent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.magasbook.messaging.OutboxRelay;
+import org.magasbook.order.repository.OutboxEventRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
-import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class OrderCompletedPublisher {
-    private static final Logger log = LoggerFactory.getLogger(OrderCompletedPublisher.class);
 
-    private final KafkaTemplate<String, String> kafkaTemplate;
-    private final ObjectMapper objectMapper;
+    private final OutboxRelay outboxRelay;
+    private final OutboxEventRepository outboxEventRepository;
     private final NewTopic orderCompletedTopic;
 
-    public OrderCompletedPublisher(KafkaTemplate<String, String> kafkaTemplate, ObjectMapper objectMapper,
+    public OrderCompletedPublisher(OutboxRelay outboxRelay, OutboxEventRepository outboxEventRepository,
             @Qualifier("orderCompletedTopic") NewTopic orderCompletedTopic) {
-        this.kafkaTemplate = kafkaTemplate;
-        this.objectMapper = objectMapper;
+        this.outboxRelay = outboxRelay;
+        this.outboxEventRepository = outboxEventRepository;
         this.orderCompletedTopic = orderCompletedTopic;
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void publish(OrderCompletedEvent event) {
-        String messageKey = event.orderId().toString();
-        try {
-            kafkaTemplate.send(orderCompletedTopic.name(), messageKey, objectMapper.writeValueAsString(event))
-                    .whenComplete((result, error) -> {
-                        if (error != null) {
-                            log.error("Failed to publish completion for order {}", messageKey, error);
-                        }
-                    });
-        } catch (RuntimeException error) {
-            log.error("Failed to publish completion for order {}", messageKey, error);
-        }
+    @Scheduled(fixedDelayString = "${app.kafka.order-outbox-poll-delay:1s}")
+    public void publishPending() {
+        outboxRelay.publishPending(() -> outboxEventRepository.lockNextOrderCompleted().map(row ->
+                new OutboxRelay.Message(row.id(), orderCompletedTopic.name(), row.orderUuid().toString(), row.payload())),
+                outboxEventRepository::delete);
     }
+
 }

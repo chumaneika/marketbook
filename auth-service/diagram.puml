@@ -19,6 +19,7 @@ class AccountRoleController <<HTTP>>
 class TokenIntrospectionController <<HTTP>> {
     introspect()
 }
+class AuthPersistenceService <<Service>>
 class AuthService <<Service>> {
     +register(phoneNumber, password)
     +login(phoneNumber, password) : TokenResponse
@@ -57,14 +58,22 @@ class AccountRegisteredPublisher <<Kafka>> {
 AuthController --> AuthService
 AccountRoleController --> AccountRoleService
 TokenIntrospectionController --> JwtDecoder
-AccountRoleService --> AuthAccountRepository
-AuthService --> AuthAccountRepository
-AuthService --> RefreshSessionRepository
+AccountRoleService --> AuthPersistenceService
+AuthService --> AuthPersistenceService
+AuthPersistenceService --> AuthAccountRepository
+AuthPersistenceService --> RefreshSessionRepository
 AuthService --> PasswordEncoder
 AuthService --> AccessTokenIssuer
 AccessTokenIssuer --> JwtEncoder
-AuthService ..> AccountRegisteredPublisher : AccountRegisteredEvent\nпосле коммита
+class AccountOutboxRepository
+class account_outbox <<PostgreSQL>>
+AuthPersistenceService --> AccountOutboxRepository : в транзакции регистрации
+AccountOutboxRepository --> account_outbox
+AccountRegisteredPublisher --> AccountOutboxRepository : читает по расписанию
 AuthAccountRepository ..> AuthAccount
 RefreshSessionRepository ..> RefreshSession
 AuthAccount "1" -- "0..*" RefreshSession : account
+
+class OutboxRelay <<Kafka>>
+AccountRegisteredPublisher --> OutboxRelay : публикация и подтверждение
 @enduml

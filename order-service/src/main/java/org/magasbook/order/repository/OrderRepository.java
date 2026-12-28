@@ -14,6 +14,27 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
+    @Modifying
+    @Query(value = """
+            INSERT INTO product_stock_versions (product_uuid, version, available)
+            VALUES (:productId, :version, :available)
+            ON CONFLICT (product_uuid) DO UPDATE SET version = EXCLUDED.version, available = EXCLUDED.available
+            WHERE product_stock_versions.version < EXCLUDED.version OR product_stock_versions.version = 0
+            """, nativeQuery = true)
+    int acceptStockVersion(@Param("productId") UUID productId, @Param("version") long version,
+            @Param("available") boolean available);
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO product_stock_versions (product_uuid, version, available)
+            VALUES (:productId, 0, true) ON CONFLICT (product_uuid) DO NOTHING
+            """, nativeQuery = true)
+    void ensureStockVersion(@Param("productId") UUID productId);
+
+    @Query(value = "SELECT available FROM product_stock_versions WHERE product_uuid = :productId FOR SHARE",
+            nativeQuery = true)
+    boolean lockAvailability(@Param("productId") UUID productId);
+
     Optional<OrderEntity> findByUuid(UUID uuid);
 
     Optional<OrderEntity> findByUserUuidAndStatus(UUID userUuid, StatusOrder status);

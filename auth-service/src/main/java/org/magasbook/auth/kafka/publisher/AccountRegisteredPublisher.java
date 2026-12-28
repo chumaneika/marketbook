@@ -2,42 +2,33 @@ package org.magasbook.auth.kafka.publisher;
 
 import org.apache.kafka.clients.admin.NewTopic;
 import org.magasbook.auth.dto.kafka.AccountRegisteredEvent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import org.magasbook.auth.repository.AccountOutboxRepository;
+import org.magasbook.messaging.OutboxRelay;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class AccountRegisteredPublisher {
-    private static final Logger log = LoggerFactory.getLogger(AccountRegisteredPublisher.class);
-
-    private final KafkaTemplate<String, String> kafkaTemplate;
+    private final OutboxRelay outboxRelay;
+    private final AccountOutboxRepository accountOutboxRepository;
     private final ObjectMapper objectMapper;
     private final NewTopic accountRegisteredTopic;
 
-    public AccountRegisteredPublisher(KafkaTemplate<String, String> kafkaTemplate, ObjectMapper objectMapper,
-            @Qualifier("accountRegisteredTopic") NewTopic accountRegisteredTopic) {
-        this.kafkaTemplate = kafkaTemplate;
+    public AccountRegisteredPublisher(OutboxRelay outboxRelay, AccountOutboxRepository accountOutboxRepository,
+            ObjectMapper objectMapper, @Qualifier("accountRegisteredTopic") NewTopic accountRegisteredTopic) {
+        this.outboxRelay = outboxRelay;
+        this.accountOutboxRepository = accountOutboxRepository;
         this.objectMapper = objectMapper;
         this.accountRegisteredTopic = accountRegisteredTopic;
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void publish(AccountRegisteredEvent event) {
-        String messageKey = event.accountId().toString();
-        try {
-            kafkaTemplate.send(accountRegisteredTopic.name(), messageKey, objectMapper.writeValueAsString(event))
-                    .whenComplete((result, error) -> {
-                        if (error != null) {
-                            log.error("Failed to publish registration for account {}", messageKey, error);
-                        }
-                    });
-        } catch (RuntimeException error) {
-            log.error("Failed to publish registration for account {}", messageKey, error);
-        }
+    @Scheduled(fixedDelayString = "${app.kafka.account-outbox-poll-delay:1s}")
+    public void publishPending() {
+        outboxRelay.publishPending(() -> accountOutboxRepository.lockNext().map(row ->
+                new OutboxRelay.Message(row.id(), accountRegisteredTopic.name(), row.accountId().toString(),
+                        objectMapper.writeValueAsString(new AccountRegisteredEvent(row.accountId())))),
+                accountOutboxRepository::delete);
     }
 }

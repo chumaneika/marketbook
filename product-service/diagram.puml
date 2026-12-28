@@ -15,9 +15,7 @@ skinparam class {
 title product-service · Каталог и наличие товаров
 
 class ProductController <<HTTP>>
-class ProductScheduler {
-    +checkStock()
-}
+class ProductPersistenceService <<Service>>
 class ProductService <<Service>> {
     +createCategory(request)
     +getCategory(categoryId)
@@ -25,7 +23,6 @@ class ProductService <<Service>> {
     +updateProduct(request)
     +getProduct(productId)
     +changeStatus(productId, status)
-    +checkStock()
 }
 interface ProductMapper
 interface ProductRepository
@@ -54,23 +51,27 @@ class CategoryEntity <<Entity>> {
     uuid : UUID
     title : String
 }
-class ProductOutOfStockPublisher <<Kafka>> {
+class stock_outbox <<PostgreSQL>>
+class StockOutboxPublisher <<Kafka>> {
     product.out-of-stock
-}
-class ProductBackInStockPublisher <<Kafka>> {
     product.back-in-stock
 }
 
 ProductController --> ProductService
-ProductScheduler --> ProductService : checkStock
 ProductService --> ProductMapper
-ProductService --> ProductRepository
-ProductService --> CategoryRepository
+ProductService --> ProductPersistenceService
+ProductPersistenceService --> ProductRepository
+ProductPersistenceService --> CategoryRepository
 ProductRepository ..> ProductEntity
 CategoryRepository ..> CategoryEntity
 ProductEntity "0..*" --> "0..1" CategoryEntity : category
 CategoryEntity "0..*" --> "0..1" CategoryEntity : parent
 ProductEntity --> StatusProduct
-ProductService --> ProductOutOfStockPublisher : publish
-ProductService ..> ProductBackInStockPublisher : ProductBackInStockEvent\nпосле коммита
+ProductEntity ..> stock_outbox : триггер products_stock_changed
+class StockOutboxRepository
+StockOutboxPublisher --> StockOutboxRepository : читает по расписанию
+StockOutboxRepository --> stock_outbox
+
+class OutboxRelay <<Kafka>>
+StockOutboxPublisher --> OutboxRelay : публикация и подтверждение
 @enduml

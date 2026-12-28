@@ -6,9 +6,12 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
+import org.magasbook.messaging.EventInbox;
+import org.magasbook.messaging.InboxErrorHandler;
 import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
@@ -19,6 +22,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.core.ProducerFactory;
 
 @EnableKafka
+@Import(EventInbox.class)
 @Configuration(proxyBeanMethods = false)
 public class KafkaConfig {
     @Bean
@@ -58,6 +62,7 @@ public class KafkaConfig {
             ConsumerFactory<String, String> consumerFactory, KafkaProperties kafkaProperties) {
         var listenerContainerFactory = new ConcurrentKafkaListenerContainerFactory<String, String>();
         listenerContainerFactory.setConsumerFactory(consumerFactory);
+        listenerContainerFactory.setCommonErrorHandler(new InboxErrorHandler());
         listenerContainerFactory.setAutoStartup(kafkaProperties.getListener().isAutoStartup());
         return listenerContainerFactory;
     }

@@ -47,6 +47,6 @@ public class ProductClient {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ProductSnapshot(UUID id, String title, Integer price, String status,
-            String author, String photo, Double weight) {
+            String author, String photo, Double weight, Integer quantity) {
     }
 }

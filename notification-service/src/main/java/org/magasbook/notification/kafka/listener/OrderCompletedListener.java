@@ -1,6 +1,8 @@
 package org.magasbook.notification.kafka.listener;
 
 import lombok.RequiredArgsConstructor;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.magasbook.messaging.EventInbox;
 import org.magasbook.notification.dto.kafka.OrderCompletedEvent;
 import org.magasbook.notification.service.NotificationService;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -10,12 +12,15 @@ import tools.jackson.databind.ObjectMapper;
 @Component
 @RequiredArgsConstructor
 public class OrderCompletedListener {
+    private final EventInbox eventInbox;
     private final ObjectMapper objectMapper;
     private final NotificationService notificationService;
 
     @KafkaListener(topics = "#{@orderCompletedTopic.name()}")
-    public void onOrderCompleted(String payload) {
-        var event = objectMapper.readValue(payload, OrderCompletedEvent.class);
-        notificationService.orderCompleted(event.userId(), event.orderId());
+    public void onOrderCompleted(ConsumerRecord<String, String> record) {
+        eventInbox.process(record, () -> {
+            var event = objectMapper.readValue(record.value(), OrderCompletedEvent.class);
+            notificationService.orderCompleted(event.userId(), event.orderId());
+        });
     }
 }

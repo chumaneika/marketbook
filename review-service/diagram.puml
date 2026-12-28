@@ -15,6 +15,7 @@ skinparam class {
 title review-service · Отзывы и история покупок
 
 class ReviewController <<HTTP>>
+class ReviewPersistenceService <<Service>>
 class ReviewService <<Service>> {
     +createReview(authorId, token, request)
     +getReview(reviewId)
@@ -49,14 +50,23 @@ class "completed_order_products" as Purchases <<PostgreSQL>> {
 }
 
 ReviewController --> ReviewService
-ReviewService --> ReviewRepository
+ReviewService --> ReviewPersistenceService
+ReviewPersistenceService --> ReviewRepository
 ReviewService --> ProductClient : product-service
 ReviewService --> ReviewMapper
 ReviewMapper ..> ReviewEntity
 ReviewRepository ..> ReviewEntity
 OrderCompletedListener --> PurchaseService : OrderCompletedEvent
-PurchaseService --> Purchases : INSERT ON CONFLICT DO NOTHING
+class PurchaseRepository
+PurchaseService --> ReviewPersistenceService
+ReviewPersistenceService --> PurchaseRepository
+PurchaseRepository --> Purchases : INSERT ON CONFLICT DO NOTHING
 note bottom of ReviewEntity
   Рейтинг от 1 до 5.
 end note
+
+class EventInbox
+class processed_events <<PostgreSQL>>
+EventInbox --> processed_events : topic + event_id
+OrderCompletedListener --> EventInbox : проверка повтора
 @enduml

@@ -12,11 +12,8 @@ import org.magasbook.notification.model.NotificationChannel;
 import org.magasbook.notification.model.NotificationContact;
 import org.magasbook.notification.model.NotificationDeliveryEntity;
 import org.magasbook.notification.model.NotificationEntity;
-import org.magasbook.notification.model.NotificationRecipientEntity;
 import org.magasbook.notification.model.NotificationType;
-import org.magasbook.notification.repository.NotificationDeliveryRepository;
-import org.magasbook.notification.repository.NotificationRecipientRepository;
-import org.magasbook.notification.repository.NotificationRepository;
+import org.magasbook.notification.service.persistence.NotificationPersistenceService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,28 +22,20 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
     private final NotificationFactory notificationFactory;
-    private final NotificationRepository notificationRepository;
-    private final NotificationRecipientRepository notificationRecipientRepository;
-    private final NotificationDeliveryRepository notificationDeliveryRepository;
+    private final NotificationPersistenceService notificationPersistenceService;
 
     @Transactional
     public void updateContacts(UserContactsUpdatedEvent event) {
-        var recipient = lockRecipient(event.userUuid());
+        var recipient = notificationPersistenceService.lockRecipient(event.userUuid());
         if (event.version() <= recipient.getContactsVersion()) {
             return;
         }
         recipient.replaceContacts(event.version(), event.contacts());
-        notificationDeliveryRepository.cancelRemovedChannels(event.userUuid(), recipient.getId());
+        notificationPersistenceService.cancelRemovedChannels(recipient);
         if (!event.contacts().isEmpty()) {
-            notificationRepository.findWaitingForContacts(event.userUuid(), LocalDateTime.now().minusDays(1))
+            notificationPersistenceService.findWaitingForContacts(event.userUuid(), LocalDateTime.now().minusDays(1))
                     .forEach(notification -> addDeliveries(notification, event.contacts()));
         }
-    }
-
-    // Both Kafka topics can arrive first. Serialize contact and notification changes per user.
-    private NotificationRecipientEntity lockRecipient(UUID userUuid) {
-        notificationRecipientRepository.insertIfAbsent(userUuid);
-        return notificationRecipientRepository.findByUserUuid(userUuid);
     }
 
     @Transactional
@@ -62,8 +51,8 @@ public class NotificationService {
     }
 
     private void createNotification(UUID userId, UUID sourceId, NotificationType type, String title, String message) {
-        var recipient = lockRecipient(userId);
-        if (notificationRepository.existsByTypeAndSourceUuid(type, sourceId)) {
+        var recipient = notificationPersistenceService.lockRecipient(userId);
+        if (notificationPersistenceService.notificationExists(type, sourceId)) {
             return;
         }
 
@@ -74,7 +63,7 @@ public class NotificationService {
         notification.setTitle(title);
         notification.setMessage(message);
         addDeliveries(notification, recipient.getContacts());
-        notificationRepository.save(notification);
+        notificationPersistenceService.saveNotification(notification);
     }
 
     private void addDeliveries(NotificationEntity notification, Set<NotificationContact> contacts) {
@@ -86,7 +75,7 @@ public class NotificationService {
     }
 
     public boolean send(NotificationChannel channel, NotificationEntity message) {
-        var destination = notificationRecipientRepository.findDestination(message.getUserUuid(), channel);
+        var destination = notificationPersistenceService.findDestination(message.getUserUuid(), channel);
         if (destination.isEmpty()) {
             return false;
         }

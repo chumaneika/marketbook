@@ -8,8 +8,8 @@ import org.magasbook.notification.exception.NotificationDeliveryException;
 import org.magasbook.notification.factory.NotificationFactory;
 import org.magasbook.notification.model.NotificationDeliveryEntity;
 import org.magasbook.notification.model.NotificationStatus;
-import org.magasbook.notification.repository.NotificationDeliveryRepository;
 import org.magasbook.notification.service.NotificationService;
+import org.magasbook.notification.service.persistence.NotificationPersistenceService;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -20,17 +20,17 @@ import org.springframework.transaction.support.TransactionTemplate;
 @EnableScheduling
 public class NotificationDeliveryWorker {
     private static final int MAX_RETRIES = 3;
-    private final NotificationDeliveryRepository notificationDeliveryRepository;
+    private final NotificationPersistenceService notificationPersistenceService;
     private final NotificationService notificationService;
     private final TransactionTemplate transactionTemplate;
     private final List<String> channels;
 
     public NotificationDeliveryWorker(
-            NotificationDeliveryRepository notificationDeliveryRepository,
+            NotificationPersistenceService notificationPersistenceService,
             NotificationService notificationService,
             TransactionTemplate transactionTemplate,
             NotificationFactory notificationFactory) {
-        this.notificationDeliveryRepository = notificationDeliveryRepository;
+        this.notificationPersistenceService = notificationPersistenceService;
         this.notificationService = notificationService;
         this.transactionTemplate = transactionTemplate;
         this.channels = notificationFactory.availableChannels().stream().map(Enum::name).toList();
@@ -42,7 +42,8 @@ public class NotificationDeliveryWorker {
             return;
         }
         transactionTemplate.executeWithoutResult(transaction ->
-                notificationDeliveryRepository.lockNext(channels, LocalDateTime.now()).ifPresent(this::deliver));
+                notificationPersistenceService.lockNextDelivery(channels, LocalDateTime.now())
+                        .ifPresent(this::deliver));
     }
 
     private void deliver(NotificationDeliveryEntity delivery) {

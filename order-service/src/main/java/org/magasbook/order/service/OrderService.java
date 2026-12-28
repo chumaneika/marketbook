@@ -11,13 +11,11 @@ import org.magasbook.order.dto.request.AddCartItemRequest;
 import org.magasbook.order.dto.response.CartResponse;
 import org.magasbook.order.dto.response.ProductSummaryResponse;
 import org.magasbook.order.exception.InvalidRequestException;
-import org.magasbook.order.exception.ResourceNotFoundException;
 import org.magasbook.order.mapper.OrderMapper;
 import org.magasbook.order.model.OrderEntity;
 import org.magasbook.order.model.OrderItemEntity;
 import org.magasbook.order.model.StatusOrder;
-import org.magasbook.order.repository.OrderRepository;
-import org.springframework.context.ApplicationEventPublisher;
+import org.magasbook.order.service.persistence.OrderPersistenceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,36 +25,35 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @RequiredArgsConstructor
 public class OrderService {
-    private final OrderRepository orderRepository;
+    private final OrderPersistenceService orderPersistenceService;
     private final ProductClient productClient;
     private final OrderMapper orderMapper;
     private final TransactionTemplate transactionTemplate;
-    private final ApplicationEventPublisher applicationEventPublisher;
 
     @Transactional
     public void archiveOrder(UUID ownerId, UUID orderId) {
-        OrderEntity order = ownedOrderForUpdate(ownerId, orderId);
+        OrderEntity order = orderPersistenceService.getOwnedOrderForUpdate(ownerId, orderId);
         requireWaiting(order);
         order.setStatus(StatusOrder.COMPLETED);
         List<UUID> productIds = order.getOrderItems().stream()
                 .filter(orderItem -> orderItem.getQuantity() > 0)
                 .map(OrderItemEntity::getProductUuid)
                 .toList();
-        applicationEventPublisher.publishEvent(new OrderCompletedEvent(orderId, ownerId, productIds));
+        orderPersistenceService.enqueueOrderCompleted(new OrderCompletedEvent(orderId, ownerId, productIds));
     }
 
     @Transactional
-    public void markProductOutOfStock(UUID productId) {
-        updateCartProductAvailability(productId, false);
+    public void markProductOutOfStock(UUID productId, Long version) {
+        updateCartProductAvailability(productId, false, version);
     }
 
     @Transactional
-    public void markProductBackInStock(UUID productId) {
-        updateCartProductAvailability(productId, true);
+    public void markProductBackInStock(UUID productId, Long version) {
+        updateCartProductAvailability(productId, true, version);
     }
 
-    private void updateCartProductAvailability(UUID productId, boolean available) {
-        var waitingCarts = orderRepository.findCartsContainingProductForUpdate(StatusOrder.WAITING, productId);
+    private void updateCartProductAvailability(UUID productId, boolean available, Long version) {
+        var waitingCarts = orderPersistenceService.lockCartsForStockChange(productId, version, available);
         for (OrderEntity cart : waitingCarts) {
             for (OrderItemEntity cartItem : cart.getOrderItems()) {
                 if (productId.equals(cartItem.getProductUuid())) {
@@ -74,7 +71,7 @@ public class OrderService {
 
     @Transactional
     public void cleanCart(UUID ownerId, UUID orderId) {
-        OrderEntity order = ownedOrderForUpdate(ownerId, orderId);
+        OrderEntity order = orderPersistenceService.getOwnedOrderForUpdate(ownerId, orderId);
         requireWaiting(order);
         order.getOrderItems().clear();
         order.setCost(0L);
@@ -85,12 +82,13 @@ public class OrderService {
         if (!callerId.equals(userId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the cart owner can access it");
         }
-        return waitingCart(userId).getOrderItems().stream().map(orderMapper::toProductSummary).toList();
+        return orderPersistenceService.getWaitingCart(userId).getOrderItems().stream()
+                .map(orderMapper::toProductSummary).toList();
     }
 
     @Transactional(readOnly = true)
     public CartResponse getCart(UUID ownerId) {
-        return orderMapper.toCart(waitingCart(ownerId));
+        return orderMapper.toCart(orderPersistenceService.getWaitingCart(ownerId));
     }
 
     public CartResponse addItem(UUID ownerId, String token, AddCartItemRequest request) {
@@ -98,12 +96,18 @@ public class OrderService {
         if (!"ACTIVE".equals(product.status())) {
             throw new InvalidRequestException("Product is not active");
         }
+        if (product.quantity() != null && product.quantity() == 0) {
+            throw new InvalidRequestException("Product is out of stock");
+        }
         return transactionTemplate.execute(status -> storeItem(ownerId, product, request.quantity()));
     }
 
     private CartResponse storeItem(UUID ownerId, ProductSnapshot product, int quantity) {
-        orderRepository.ensureWaitingCart(UUID.randomUUID(), ownerId);
-        OrderEntity order = waitingCart(ownerId);
+        // Lock stock before the cart, in the same order as the Kafka handlers.
+        if (!orderPersistenceService.lockProductAvailability(product.id())) {
+            throw new InvalidRequestException("Product is out of stock");
+        }
+        OrderEntity order = orderPersistenceService.getOrCreateCartForUpdate(ownerId);
         OrderItemEntity orderItem = order.getOrderItems().stream()
                 .filter(candidate -> product.id().equals(candidate.getProductUuid()))
                 .findFirst().orElseGet(() -> newItem(order, product.id()));
@@ -137,16 +141,6 @@ public class OrderService {
         orderItem.setQuantity(0);
         order.getOrderItems().add(orderItem);
         return orderItem;
-    }
-
-    private OrderEntity waitingCart(UUID ownerId) {
-        return orderRepository.findByUserUuidAndStatus(ownerId, StatusOrder.WAITING)
-                .orElseThrow(() -> new ResourceNotFoundException("Current cart not found"));
-    }
-
-    private OrderEntity ownedOrderForUpdate(UUID ownerId, UUID orderId) {
-        return orderRepository.findForUpdateByUuidAndUserUuid(orderId, ownerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Order not found"));
     }
 
     private static void requireWaiting(OrderEntity order) {

@@ -1,6 +1,7 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 COPY pom.xml ./
+COPY kafka-support ./kafka-support
 COPY api-gateway ./api-gateway
 COPY user-service ./user-service
 COPY order-service ./order-service
