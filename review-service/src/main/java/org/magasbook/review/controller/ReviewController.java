@@ -3,6 +3,7 @@ package org.magasbook.review.controller;
 import java.security.Principal;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -36,6 +37,7 @@ public class ReviewController {
     private final ReviewService reviewService;
     private final PurchaseService purchaseService;
 
+    @Operation(tags = "Отзывы", summary = "Получить мои отзывы")
     @GetMapping("/me")
     public PagedModel<ReviewResponse> getMyReviews(Principal principal,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -44,6 +46,7 @@ public class ReviewController {
                 PageRequest.of(page, size)));
     }
 
+    @Operation(tags = "Отзывы", summary = "Получить отзывы о книге")
     @GetMapping("/products/{productId}")
     public PagedModel<ReviewResponse> getProductReviews(@PathVariable UUID productId,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -51,38 +54,49 @@ public class ReviewController {
         return new PagedModel<>(reviewService.getProductReviews(productId, PageRequest.of(page, size)));
     }
 
+    @Operation(tags = "Отзывы", summary = "Получить среднюю оценку и число отзывов",
+            description = "Если отзывов нет, averageRating равен null, а reviewCount равен 0.")
     @GetMapping("/products/{productId}/rating")
     public ProductRatingResponse getProductRating(@PathVariable UUID productId) {
         return reviewService.getProductRating(productId);
     }
 
+    @Operation(tags = "Отзывы", summary = "Проверить право на отзыв",
+            description = "Покупка подтверждается после обработки события order.completed.")
     @GetMapping("/products/{productId}/purchased")
     public boolean hasPurchasedProduct(Principal principal, @PathVariable UUID productId) {
         return purchaseService.hasPurchasedProduct(UUID.fromString(principal.getName()), productId);
     }
 
+    @Operation(tags = "Отзывы", summary = "Оставить отзыв",
+            description = "После завершения заказа покупатель может оставить один отзыв на книгу с оценкой от 1 до 5.")
     @PostMapping("/create")
     public ReviewResponse createReview(BearerTokenAuthentication caller, @Valid @RequestBody CreateReviewRequest request) {
         return reviewService.createReview(UUID.fromString(caller.getName()), caller.getToken().getTokenValue(), request);
     }
 
+    @Operation(tags = "Отзывы", summary = "Получить отзыв по UUID")
     @GetMapping("/{id}")
     public ReviewResponse getReview(@PathVariable("id") UUID reviewId) {
         return reviewService.getReview(reviewId);
     }
 
+    @Operation(tags = "Отзывы", summary = "Изменить свой отзыв")
     @PutMapping("/update-review")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateReview(Principal principal, @Valid @RequestBody UpdateReviewRequest request) {
         reviewService.updateReview(UUID.fromString(principal.getName()), request);
     }
 
+    @Operation(tags = "Отзывы", summary = "Удалить свой отзыв")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteReview(Principal principal, @PathVariable("id") UUID reviewId) {
         reviewService.deleteReview(UUID.fromString(principal.getName()), reviewId);
     }
 
+    @Operation(tags = "Отзывы", summary = "Пожаловаться на чужой отзыв",
+            description = "Повторная жалоба обновляет причину.")
     @PutMapping("/{id}/report")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void reportReview(Principal principal, @PathVariable("id") UUID reviewId,

@@ -4,6 +4,7 @@ import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class NotificationController {
     private final NotificationService notificationService;
 
+    @Operation(tags = "Уведомления", summary = "Получить историю уведомлений",
+            description = "Сначала возвращаются последние уведомления. Размер страницы от 1 до 100.")
     @GetMapping
     public PagedModel<NotificationResponse> getMyNotifications(Principal principal,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -35,17 +38,21 @@ public class NotificationController {
                 PageRequest.of(page, size)));
     }
 
+    @Operation(tags = "Подписки на поступление", summary = "Получить UUID книг с активной подпиской")
     @GetMapping("/subscriptions")
     public List<UUID> getSubscriptions(Principal principal) {
         return notificationService.getSubscriptions(UUID.fromString(principal.getName()));
     }
 
+    @Operation(tags = "Подписки на поступление", summary = "Подписаться на поступление книги",
+            description = "Подписка действует до следующего поступления. Повторный запрос не создаёт дубликат.")
     @PutMapping("/subscriptions/{productId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void subscribeToProductAvailability(Principal principal, @PathVariable UUID productId) {
         notificationService.subscribeToProductAvailability(UUID.fromString(principal.getName()), productId);
     }
 
+    @Operation(tags = "Подписки на поступление", summary = "Отменить подписку на книгу")
     @DeleteMapping("/subscriptions/{productId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unsubscribeFromProductAvailability(Principal principal, @PathVariable UUID productId) {

@@ -1,5 +1,6 @@
 package org.magasbook.auth.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import org.magasbook.auth.dto.request.LoginRequest;
 import org.magasbook.auth.dto.request.RefreshRequest;
@@ -26,17 +27,24 @@ public class AuthController {
         this.authService = authService;
     }
 
+    @Operation(tags = "Регистрация и вход", summary = "Создать аккаунт",
+            description = "Номер в международном формате или российский номер с начальной 8. Пароль от 8 символов до"
+                    + " 72 байт UTF-8.")
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     public void register(@Valid @RequestBody RegisterRequest request) {
         authService.register(request.numberPhone(), request.password());
     }
 
+    @Operation(tags = "Регистрация и вход", summary = "Получить пару токенов",
+            description = "Вставьте значение token в поле Authorize. Для обновления используйте refreshToken.")
     @PostMapping("/login")
     public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
         return tokenResponse(authService.login(request.numberPhone(), request.password()));
     }
 
+    @Operation(tags = "Регистрация и вход", summary = "Обновить пару токенов",
+            description = "Передайте текущий refreshToken без заголовка Authorization. Сохраните оба новых токена.")
     @PostMapping("/refresh")
     public ResponseEntity<TokenResponse> refresh(@Valid @RequestBody RefreshRequest request) {
         return tokenResponse(authService.refresh(request.refreshToken()));

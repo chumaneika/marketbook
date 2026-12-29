@@ -4,6 +4,7 @@ import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
     private final OrderService orderService;
 
+    @Operation(tags = "Мои заказы", summary = "Получить историю заказов")
     @GetMapping
     public PagedModel<OrderSummaryResponse> getMyOrders(Principal principal,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -45,61 +47,82 @@ public class OrderController {
                 PageRequest.of(page, size)));
     }
 
+    @Operation(tags = "Мои заказы", summary = "Получить свой заказ")
     @GetMapping("/{orderId}")
     public OrderResponse getOrder(Principal principal, @PathVariable UUID orderId) {
         return orderService.getOrder(UUID.fromString(principal.getName()), orderId);
     }
 
+    @Operation(tags = "Мои заказы", summary = "Оформить корзину",
+            description = "Переводит корзину в PENDING. Резерв оформляется отдельно в product-service.")
     @PutMapping("/{orderId}/checkout")
     public OrderResponse checkout(Principal principal, @PathVariable UUID orderId) {
         return orderService.checkout(UUID.fromString(principal.getName()), orderId);
     }
 
+    @Operation(tags = "Мои заказы", summary = "Отменить свой заказ",
+            description = "Доступно до завершения заказа. Активный резерв нужно освободить отдельно в"
+                    + " product-service.")
     @PutMapping("/{orderId}/cancel")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void cancelOrder(Principal principal, @PathVariable UUID orderId) {
         orderService.cancelOrder(UUID.fromString(principal.getName()), orderId);
     }
 
+    @Operation(tags = "Мои заказы", summary = "Повторить завершённый заказ",
+            description = "Копирует позиции в текущую корзину.")
     @PostMapping("/{orderId}/repeat")
     public CartResponse repeatOrder(Principal principal, @PathVariable UUID orderId) {
         return orderService.repeatOrder(UUID.fromString(principal.getName()), orderId);
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'SENIOR_ADMIN')")
+    @Operation(tags = "Обработка заказов", summary = "Завершить собственную корзину за один шаг",
+            description = "Только ADMIN и SENIOR_ADMIN. Старый маршрут без резервирования. Для обычного оформления"
+                    + " используйте checkout.")
     @PutMapping("/archive-order/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void archiveOrder(Principal principal, @PathVariable("id") UUID orderId) {
         orderService.archiveOrder(UUID.fromString(principal.getName()), orderId);
     }
 
+    @Operation(tags = "Корзина", summary = "Очистить корзину",
+            description = "В id укажите UUID корзины.")
     @PutMapping("/clean-cart/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void cleanCart(Principal principal, @PathVariable("id") UUID orderId) {
         orderService.cleanCart(UUID.fromString(principal.getName()), orderId);
     }
 
+    @Operation(tags = "Корзина", summary = "Получить книги из своей корзины",
+            description = "В id укажите UUID владельца корзины.")
     @GetMapping("/get-cart/{id}")
     public List<ProductSummaryResponse> getProductsCurrentCart(Principal principal, @PathVariable("id") UUID userId) {
         return orderService.getProductsCurrentCart(UUID.fromString(principal.getName()), userId);
     }
 
+    @Operation(tags = "Корзина", summary = "Получить текущую корзину")
     @GetMapping("/cart")
     public CartResponse getCart(Principal principal) {
         return orderService.getCart(UUID.fromString(principal.getName()));
     }
 
+    @Operation(tags = "Корзина", summary = "Добавить книгу в корзину",
+            description = "Повторное добавление увеличивает количество и обновляет цену.")
     @PostMapping("/cart/items")
     public CartResponse addItem(BearerTokenAuthentication caller, @Valid @RequestBody AddCartItemRequest request) {
         return orderService.addItem(UUID.fromString(caller.getName()), caller.getToken().getTokenValue(), request);
     }
 
+    @Operation(tags = "Корзина", summary = "Изменить количество экземпляров",
+            description = "Передайте UUID позиции в itemId и новое количество в quantity.")
     @PutMapping("/cart/{orderId}/items")
     public CartResponse updateItemQuantity(Principal principal, @PathVariable UUID orderId,
             @Valid @RequestBody UpdateCartItemRequest request) {
         return orderService.updateItemQuantity(UUID.fromString(principal.getName()), orderId, request);
     }
 
+    @Operation(tags = "Корзина", summary = "Удалить позицию из корзины")
     @DeleteMapping("/cart/{orderId}/items/{itemId}")
     public CartResponse removeItem(Principal principal, @PathVariable UUID orderId, @PathVariable UUID itemId) {
         return orderService.removeItem(UUID.fromString(principal.getName()), orderId, itemId);

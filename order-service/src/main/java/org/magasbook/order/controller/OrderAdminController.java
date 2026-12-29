@@ -2,6 +2,7 @@ package org.magasbook.order.controller;
 
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,9 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderAdminController {
     private final OrderService orderService;
 
+    @Operation(tags = "Обработка заказов", summary = "Найти заказы по статусу",
+            description = "Только ADMIN и SENIOR_ADMIN. Укажите статус заказа, например PENDING. Статус корзины"
+                    + " WAITING недоступен.")
     @GetMapping
     public PagedModel<OrderSummaryResponse> getOrdersByStatus(@RequestParam StatusOrder status,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -35,29 +39,40 @@ public class OrderAdminController {
         return new PagedModel<>(orderService.getOrdersByStatus(status, PageRequest.of(page, size)));
     }
 
+    @Operation(tags = "Обработка заказов", summary = "Получить состав заказа",
+            description = "Только ADMIN и SENIOR_ADMIN. Укажите UUID покупателя в userId и UUID заказа в orderId.")
     @GetMapping("/{orderId}")
     public OrderResponse getOrderDetails(@PathVariable UUID orderId, @RequestParam UUID userId) {
         return orderService.getOrder(userId, orderId);
     }
 
+    @Operation(tags = "Обработка заказов", summary = "Подтвердить заказ",
+            description = "Только ADMIN и SENIOR_ADMIN. Переводит PENDING в CONFIRMED.")
     @PutMapping("/{orderId}/confirm")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void confirmOrder(@PathVariable UUID orderId) {
         orderService.confirmOrder(orderId);
     }
 
+    @Operation(tags = "Обработка заказов", summary = "Начать сборку заказа",
+            description = "Только ADMIN и SENIOR_ADMIN. Переводит CONFIRMED в PROCESSING.")
     @PutMapping("/{orderId}/start-processing")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void startProcessing(@PathVariable UUID orderId) {
         orderService.startProcessing(orderId);
     }
 
+    @Operation(tags = "Обработка заказов", summary = "Отметить готовность к выдаче",
+            description = "Только ADMIN и SENIOR_ADMIN. Переводит PROCESSING в READY_FOR_PICKUP.")
     @PutMapping("/{orderId}/ready-for-pickup")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void markReadyForPickup(@PathVariable UUID orderId) {
         orderService.markReadyForPickup(orderId);
     }
 
+    @Operation(tags = "Обработка заказов", summary = "Завершить заказ",
+            description = "Только ADMIN и SENIOR_ADMIN. Переводит READY_FOR_PICKUP в COMPLETED. Резерв нужно"
+                    + " подтвердить отдельно в product-service.")
     @PutMapping("/{orderId}/complete")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void completeOrder(@PathVariable UUID orderId) {

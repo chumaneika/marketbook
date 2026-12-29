@@ -3,6 +3,7 @@ package org.magasbook.auth.controller;
 import java.util.List;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -28,23 +29,29 @@ import org.springframework.web.bind.annotation.RestController;
 public class SessionController {
     private final AuthService authService;
 
+    @Operation(tags = "Сессии и пароль", summary = "Показать активные сессии",
+            description = "Поле current отмечает сессию, из которой отправлен запрос.")
     @GetMapping("/sessions")
     public List<SessionResponse> getActiveSessions(@AuthenticationPrincipal Jwt jwt) {
         return authService.getActiveSessions(UUID.fromString(jwt.getSubject()), sessionId(jwt));
     }
 
+    @Operation(tags = "Сессии и пароль", summary = "Завершить текущую сессию")
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@AuthenticationPrincipal Jwt jwt) {
         authService.logout(UUID.fromString(jwt.getSubject()), sessionId(jwt));
     }
 
+    @Operation(tags = "Сессии и пароль", summary = "Выйти на всех устройствах")
     @PostMapping("/logout-all")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logoutAllDevices(@AuthenticationPrincipal Jwt jwt) {
         authService.logoutAllDevices(UUID.fromString(jwt.getSubject()));
     }
 
+    @Operation(tags = "Сессии и пароль", summary = "Сменить пароль",
+            description = "После успешной смены пароля войдите заново на всех устройствах.")
     @PutMapping("/change-password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangePasswordRequest request) {

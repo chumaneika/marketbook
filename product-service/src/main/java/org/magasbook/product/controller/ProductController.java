@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -42,6 +43,9 @@ public class ProductController {
     private static final Set<String> SORT_FIELDS = Set.of("title", "author", "price", "createdAt", "quantity");
     private final ProductService productService;
 
+    @Operation(tags = "Каталог", summary = "Найти книги",
+            description = "Поиск по названию или автору. Сортировка по title, author, price, createdAt или quantity."
+                    + " Например, sort=price,asc. Первая страница имеет номер 0.")
     @GetMapping
     public PagedModel<ProductResponse> getProducts(@Valid @ModelAttribute @ParameterObject ProductFilterRequest filter,
             @ParameterObject Pageable pageable) {
@@ -53,6 +57,7 @@ public class ProductController {
         return new PagedModel<>(productService.getProducts(filter, pageable));
     }
 
+    @Operation(tags = "Каталог", summary = "Показать новинки")
     @GetMapping("/new")
     public PagedModel<ProductResponse> getNewProducts(
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -60,6 +65,8 @@ public class ProductController {
         return new PagedModel<>(productService.getNewProducts(PageRequest.of(page, size)));
     }
 
+    @Operation(tags = "Каталог", summary = "Показать популярные книги",
+            description = "Рейтинг основан на количестве книг в подтверждённых резервах.")
     @GetMapping("/popular")
     public PagedModel<ProductResponse> getPopularProducts(
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -67,6 +74,7 @@ public class ProductController {
         return new PagedModel<>(productService.getPopularProducts(PageRequest.of(page, size)));
     }
 
+    @Operation(tags = "Каталог", summary = "Найти книги того же автора или категории")
     @GetMapping("/{id}/similar")
     public PagedModel<ProductResponse> getSimilarProducts(@PathVariable("id") UUID productId,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -75,23 +83,30 @@ public class ProductController {
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'SENIOR_ADMIN')")
+    @Operation(tags = "Управление каталогом", summary = "Добавить книгу",
+            description = "Только ADMIN и SENIOR_ADMIN.")
     @PostMapping("/create")
     public ProductResponse createProduct(@Valid @RequestBody CreateProductRequest request) {
         return productService.createProduct(request);
     }
 
+    @Operation(tags = "Каталог", summary = "Получить карточку книги")
     @GetMapping("/{id}")
     public ProductResponse getProduct(@PathVariable("id") UUID productId) {
         return productService.getProduct(productId);
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'SENIOR_ADMIN')")
+    @Operation(tags = "Управление каталогом", summary = "Обновить книгу",
+            description = "Только ADMIN и SENIOR_ADMIN.")
     @PutMapping("/update-product")
     public void updateProduct(@Valid @RequestBody UpdateProductRequest request) {
         productService.updateProduct(request);
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'SENIOR_ADMIN')")
+    @Operation(tags = "Управление каталогом", summary = "Изменить статус книги",
+            description = "Только ADMIN и SENIOR_ADMIN. Передайте UUID книги в id и новый статус в status.")
     @DeleteMapping("/delete-product")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProduct(@RequestParam("id") UUID productId, @RequestParam StatusProduct status) {
@@ -99,17 +114,21 @@ public class ProductController {
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'SENIOR_ADMIN')")
+    @Operation(tags = "Категории", summary = "Добавить категорию",
+            description = "Только ADMIN и SENIOR_ADMIN. Для вложенной категории укажите parentId.")
     @PostMapping("/categories")
     @ResponseStatus(HttpStatus.CREATED)
     public CategoryResponse createCategory(@Valid @RequestBody CreateCategoryRequest request) {
         return productService.createCategory(request);
     }
 
+    @Operation(tags = "Категории", summary = "Получить список категорий")
     @GetMapping("/categories")
     public List<CategoryResponse> getCategories() {
         return productService.getCategories();
     }
 
+    @Operation(tags = "Категории", summary = "Получить категорию по UUID")
     @GetMapping("/categories/{id}")
     public CategoryResponse getCategory(@PathVariable("id") UUID categoryId) {
         return productService.getCategory(categoryId);
