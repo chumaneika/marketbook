@@ -7,6 +7,10 @@ app:
       account-registered: auth.account.registered
 
 spring:
+  flyway:
+    table: book_market_schema_history
+    baseline-on-migrate: true
+    baseline-version: 1
   mail:
     host: ${SMTP_HOST:}
     port: ${SMTP_PORT:587}

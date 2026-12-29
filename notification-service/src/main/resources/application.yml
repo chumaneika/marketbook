@@ -19,6 +19,10 @@ app:
       product-back-in-stock: product.back-in-stock
 
 spring:
+  flyway:
+    table: book_market_schema_history
+    baseline-on-migrate: true
+    baseline-version: 1
   security:
     oauth2:
       resourceserver:

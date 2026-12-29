@@ -1,5 +1,0 @@
-ALTER TABLE auth_accounts
-    ADD COLUMN internal_id bigint GENERATED ALWAYS AS IDENTITY UNIQUE;
-
-ALTER TABLE refresh_sessions
-    ADD COLUMN internal_id bigint GENERATED ALWAYS AS IDENTITY UNIQUE;
