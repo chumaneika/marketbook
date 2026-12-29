@@ -1,5 +1,14 @@
+x-app-health: &app-health
+  interval: 15s
+  timeout: 5s
+  retries: 3
+  start_period: 60s
+
 services:
   api-gateway:
+    healthcheck:
+      <<: *app-health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health/readiness"]
     build:
       context: .
       args:
@@ -14,7 +23,11 @@ services:
       SERVICES_PRODUCT: http://product-service:8083
       SERVICES_AUTH: http://auth-service:8084
       SERVICES_REVIEW: http://review-service:8085
+      SERVICES_NOTIFICATION: http://notification-service:8086
   user-service:
+    healthcheck:
+      <<: *app-health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8081/actuator/health/readiness"]
     build:
       context: .
       args:
@@ -32,6 +45,9 @@ services:
       kafka:
         condition: service_healthy
   order-service:
+    healthcheck:
+      <<: *app-health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8082/actuator/health/readiness"]
     build:
       context: .
       args:
@@ -50,6 +66,9 @@ services:
       kafka:
         condition: service_healthy
   product-service:
+    healthcheck:
+      <<: *app-health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8083/actuator/health/readiness"]
     build:
       context: .
       args:
@@ -67,6 +86,9 @@ services:
       kafka:
         condition: service_healthy
   auth-service:
+    healthcheck:
+      <<: *app-health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8084/actuator/health/readiness"]
     build:
       context: .
       args:
@@ -89,6 +111,15 @@ services:
       AUTH_INTROSPECTION_SECRET: ${AUTH_INTROSPECTION_SECRET:?Set AUTH_INTROSPECTION_SECRET}
       JWT_PUBLIC_KEY_LOCATION: file:/run/book-market/jwt-public.pem
       JWT_PRIVATE_KEY_LOCATION: file:/run/book-market/jwt-private.pem
+      RECOVERY_EMAIL_ENABLED: ${RECOVERY_EMAIL_ENABLED:-${EMAIL_ENABLED:-false}}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-${SMTP_USERNAME:-}}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      SMTP_SSL: ${SMTP_SSL:-false}
       DB_URL: jdbc:postgresql://auth-db:5432/auth_db
       DB_USER: ${DB_USER:-bookmarket}
       DB_PASSWORD: ${DB_PASSWORD:-bookmarket_local}
@@ -98,6 +129,9 @@ services:
       kafka:
         condition: service_healthy
   review-service:
+    healthcheck:
+      <<: *app-health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8085/actuator/health/readiness"]
     build:
       context: .
       args:
@@ -114,12 +148,17 @@ services:
       review-db:
         condition: service_healthy
   notification-service:
+    healthcheck:
+      <<: *app-health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8086/actuator/health/readiness"]
     build:
       context: .
       args:
         SERVICE: notification-service
     environment:
       EMAIL_ENABLED: ${EMAIL_ENABLED:-false}
+      AUTH_INTROSPECTION_SECRET: ${AUTH_INTROSPECTION_SECRET:?Set AUTH_INTROSPECTION_SECRET}
+      AUTH_INTROSPECTION_URI: http://auth-service:8084/internal/tokens/introspect
       TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       SMTP_HOST: ${SMTP_HOST:-}

@@ -1,5 +1,6 @@
 package org.magasbook.notification.service.persistence;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -11,9 +12,12 @@ import org.magasbook.notification.model.NotificationDeliveryEntity;
 import org.magasbook.notification.model.NotificationEntity;
 import org.magasbook.notification.model.NotificationRecipientEntity;
 import org.magasbook.notification.model.NotificationType;
+import org.magasbook.notification.repository.AvailabilitySubscriptionRepository;
 import org.magasbook.notification.repository.NotificationDeliveryRepository;
 import org.magasbook.notification.repository.NotificationRecipientRepository;
 import org.magasbook.notification.repository.NotificationRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,8 +29,29 @@ public class NotificationPersistenceService {
     private final NotificationRepository notificationRepository;
     private final NotificationRecipientRepository notificationRecipientRepository;
     private final NotificationDeliveryRepository notificationDeliveryRepository;
+    private final AvailabilitySubscriptionRepository availabilitySubscriptionRepository;
 
-    // Both Kafka topics can arrive first. Serialize contact and notification changes per user.
+    public Page<NotificationEntity> getNotifications(UUID userId, Pageable pageable) {
+        return notificationRepository.findByUserUuidOrderByCreatedAtDescIdDesc(userId, pageable);
+    }
+
+    public void subscribe(UUID userId, UUID productId) {
+        availabilitySubscriptionRepository.subscribe(userId, productId);
+    }
+
+    public void unsubscribe(UUID userId, UUID productId) {
+        availabilitySubscriptionRepository.unsubscribe(userId, productId);
+    }
+
+    public List<UUID> getSubscriptions(UUID userId) {
+        return availabilitySubscriptionRepository.findProductIds(userId);
+    }
+
+    public List<AvailabilitySubscriptionRepository.Subscription> takeSubscriptions(UUID productId, Instant publishedAt) {
+        return availabilitySubscriptionRepository.takeSubscriptions(productId, publishedAt);
+    }
+
+    // Contact updates and notifications can arrive in either order. Serialize changes per user.
     public NotificationRecipientEntity lockRecipient(UUID userUuid) {
         notificationRecipientRepository.insertIfAbsent(userUuid);
         return notificationRecipientRepository.findByUserUuid(userUuid);

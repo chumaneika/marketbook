@@ -14,11 +14,33 @@ skinparam class {
 }
 title notification-service · Контакты и доставка уведомлений
 
+class NotificationController <<HTTP>> {
+    /api/v1/notifications
+    /api/v1/notifications/subscriptions
+}
+class AvailabilitySubscriptionRepository
+class availability_subscriptions <<PostgreSQL>>
+
 class AccountRegisteredListener <<Kafka>> {
     auth.account.registered
 }
 class OrderCompletedListener <<Kafka>> {
     order.completed
+}
+class OrderCreatedListener <<Kafka>> {
+    order.created
+}
+class OrderConfirmedListener <<Kafka>> {
+    order.confirmed
+}
+class OrderReadyForPickupListener <<Kafka>> {
+    order.ready-for-pickup
+}
+class OrderCancelledListener <<Kafka>> {
+    order.cancelled
+}
+class ProductBackInStockListener <<Kafka>> {
+    product.back-in-stock
 }
 class UserContactsUpdatedListener <<Kafka>> {
     user.contacts.updated
@@ -28,7 +50,16 @@ class NotificationDeliveryWorker {
 }
 class NotificationPersistenceService <<Service>>
 class NotificationService <<Service>> {
+    +getMyNotifications(userId, pageable)
+    +getSubscriptions(userId)
+    +subscribeToProductAvailability(userId, productId)
+    +unsubscribeFromProductAvailability(userId, productId)
+    +productBackInStock(productId, publishedAt)
     +accountRegistered(accountId)
+    +orderCreated(userId, orderId)
+    +orderConfirmed(userId, orderId)
+    +orderReadyForPickup(userId, orderId)
+    +orderCancelled(userId, orderId)
     +orderCompleted(userId, orderId)
     +updateContacts(event)
     +send(channel, message) : boolean
@@ -70,7 +101,12 @@ class NotificationDeliveryEntity <<Entity>> {
 }
 enum NotificationType {
     ACCOUNT_REGISTERED
+    ORDER_CREATED
+    ORDER_CONFIRMED
+    ORDER_READY_FOR_PICKUP
+    ORDER_CANCELLED
     ORDER_COMPLETED
+    PRODUCT_BACK_IN_STOCK
 }
 enum NotificationStatus {
     PENDING
@@ -96,6 +132,12 @@ class "Telegram Bot API" as TelegramApi <<HTTP>>
 interface JavaMailSender
 
 AccountRegisteredListener --> NotificationService
+NotificationController --> NotificationService
+OrderCreatedListener --> NotificationService
+OrderConfirmedListener --> NotificationService
+OrderReadyForPickupListener --> NotificationService
+OrderCancelledListener --> NotificationService
+ProductBackInStockListener --> NotificationService
 OrderCompletedListener --> NotificationService
 UserContactsUpdatedListener --> NotificationService
 NotificationDeliveryWorker --> NotificationService
@@ -104,6 +146,8 @@ NotificationDeliveryWorker --> NotificationFactory
 NotificationService --> NotificationFactory
 NotificationService --> NotificationPersistenceService
 NotificationPersistenceService --> NotificationRepository
+NotificationPersistenceService --> AvailabilitySubscriptionRepository
+AvailabilitySubscriptionRepository --> availability_subscriptions
 NotificationPersistenceService --> NotificationRecipientRepository
 NotificationPersistenceService --> NotificationDeliveryRepository
 NotificationRecipientRepository ..> NotificationRecipientEntity
@@ -125,6 +169,11 @@ class EventInbox
 class processed_events <<PostgreSQL>>
 EventInbox --> processed_events : topic + event_id
 AccountRegisteredListener --> EventInbox : проверка повтора
+OrderCreatedListener --> EventInbox
+OrderConfirmedListener --> EventInbox
+OrderReadyForPickupListener --> EventInbox
+OrderCancelledListener --> EventInbox
+ProductBackInStockListener --> EventInbox
 OrderCompletedListener --> EventInbox : проверка повтора
 UserContactsUpdatedListener --> EventInbox : проверка повтора
 @enduml

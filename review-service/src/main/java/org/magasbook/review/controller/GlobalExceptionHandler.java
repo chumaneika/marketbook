@@ -5,6 +5,7 @@ import java.time.Instant;
 import jakarta.servlet.http.HttpServletRequest;
 import org.magasbook.review.dto.response.ErrorResponse;
 import org.magasbook.review.exception.ResourceNotFoundException;
+import org.magasbook.review.exception.ReviewAlreadyExistsException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.ConversionNotSupportedException;
@@ -26,6 +27,11 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 class GlobalExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(ReviewAlreadyExistsException.class)
+    ResponseEntity<ErrorResponse> handleDuplicateReview(HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, "REVIEW_ALREADY_EXISTS", "You have already reviewed this product", request);
+    }
 
     @ExceptionHandler({
             MethodArgumentNotValidException.class,

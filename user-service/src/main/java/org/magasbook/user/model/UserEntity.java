@@ -66,6 +66,10 @@ public class UserEntity {
     @Column(name = "product_uuid", nullable = false)
     private Set<UUID> markedProductUuids = new HashSet<>();
 
+    @ElementCollection
+    @CollectionTable(name = "user_addresses", joinColumns = @JoinColumn(name = "user_id"))
+    private Set<DeliveryAddress> addresses = new HashSet<>();
+
     public UserEntity(UUID accountUuid, Fullname fullname, byte age) {
         this.uuid = Objects.requireNonNull(accountUuid);
         this.fullname = Objects.requireNonNull(fullname);

@@ -14,7 +14,8 @@ class GatewayRoutes {
             @Value("${services.user:http://localhost:8081}") String userServiceUrl,
             @Value("${services.order:http://localhost:8082}") String orderServiceUrl,
             @Value("${services.product:http://localhost:8083}") String productServiceUrl,
-            @Value("${services.review:http://localhost:8085}") String reviewServiceUrl) {
+            @Value("${services.review:http://localhost:8085}") String reviewServiceUrl,
+            @Value("${services.notification:http://localhost:8086}") String notificationServiceUrl) {
         return routeLocatorBuilder.routes()
                 .route("auth", route -> route.path("/auth/**").uri(authServiceUrl))
                 .route("account-role", route -> route.path("/api/v1/users/assign-role/**").uri(authServiceUrl))
@@ -22,6 +23,9 @@ class GatewayRoutes {
                 .route("order", route -> route.path("/api/v1/orders/**").uri(orderServiceUrl))
                 .route("product", route -> route.path("/api/v1/products/**").uri(productServiceUrl))
                 .route("review", route -> route.path("/api/v1/review/**").uri(reviewServiceUrl))
+                .route("notification", route -> route.path("/api/v1/notifications/**").uri(notificationServiceUrl))
+                .route("notification-openapi", route -> route.path("/openapi/notification")
+                        .filters(filters -> filters.setPath("/v3/api-docs")).uri(notificationServiceUrl))
                 .route("auth-openapi", route -> route.path("/openapi/auth")
                         .filters(filters -> filters.setPath("/v3/api-docs")).uri(authServiceUrl))
                 .route("user-openapi", route -> route.path("/openapi/user")

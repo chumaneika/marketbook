@@ -7,6 +7,8 @@ import java.util.UUID;
 import jakarta.persistence.LockModeType;
 import org.magasbook.order.model.OrderEntity;
 import org.magasbook.order.model.StatusOrder;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -36,6 +38,24 @@ public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
     boolean lockAvailability(@Param("productId") UUID productId);
 
     Optional<OrderEntity> findByUuid(UUID uuid);
+
+    Optional<OrderEntity> findByUuidAndUserUuid(UUID uuid, UUID userUuid);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<OrderEntity> findForUpdateByUuid(UUID uuid);
+
+    @Query("""
+            select o from OrderEntity o
+            where o.userUuid = :ownerId and o.status <> org.magasbook.order.model.StatusOrder.WAITING
+            order by o.placedAt desc nulls last, o.id desc
+            """)
+    Page<OrderEntity> findOrderHistory(UUID ownerId, Pageable pageable);
+
+    @Query("""
+            select o from OrderEntity o where o.status = :status
+            order by o.placedAt desc nulls last, o.id desc
+            """)
+    Page<OrderEntity> findByStatus(StatusOrder status, Pageable pageable);
 
     Optional<OrderEntity> findByUserUuidAndStatus(UUID userUuid, StatusOrder status);
 

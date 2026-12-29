@@ -2,6 +2,8 @@ package org.magasbook.order.mapper;
 
 import org.magasbook.order.dto.response.CartItemResponse;
 import org.magasbook.order.dto.response.CartResponse;
+import org.magasbook.order.dto.response.OrderResponse;
+import org.magasbook.order.dto.response.OrderSummaryResponse;
 import org.magasbook.order.dto.response.ProductSummaryResponse;
 import org.magasbook.order.model.OrderEntity;
 import org.magasbook.order.model.OrderItemEntity;
@@ -14,6 +16,15 @@ public interface OrderMapper {
     @Mapping(target = "id", source = "uuid")
     @Mapping(target = "items", source = "orderItems")
     CartResponse toCart(OrderEntity order);
+
+    @Mapping(target = "id", source = "uuid")
+    @Mapping(target = "userId", source = "userUuid")
+    @Mapping(target = "items", source = "orderItems")
+    OrderResponse toOrder(OrderEntity order);
+
+    @Mapping(target = "id", source = "uuid")
+    @Mapping(target = "userId", source = "userUuid")
+    OrderSummaryResponse toOrderSummary(OrderEntity order);
 
     @Mapping(target = "id", source = "uuid")
     @Mapping(target = "productId", source = "productUuid")

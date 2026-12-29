@@ -12,8 +12,20 @@ app:
       account-registered: auth.account.registered
       user-contacts-updated: user.contacts.updated
       order-completed: order.completed
+      order-created: order.created
+      order-confirmed: order.confirmed
+      order-ready-for-pickup: order.ready-for-pickup
+      order-cancelled: order.cancelled
+      product-back-in-stock: product.back-in-stock
 
 spring:
+  security:
+    oauth2:
+      resourceserver:
+        opaquetoken:
+          introspection-uri: ${AUTH_INTROSPECTION_URI:http://localhost:8084/internal/tokens/introspect}
+          client-id: book-market
+          client-secret: ${AUTH_INTROSPECTION_SECRET}
   mail:
     host: ${SMTP_HOST:}
     port: ${SMTP_PORT:587}
@@ -55,6 +67,17 @@ server:
   port: 8086
 
 management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  endpoints:
+    web:
+      exposure:
+        include: health
   health:
     mail:
       enabled: false

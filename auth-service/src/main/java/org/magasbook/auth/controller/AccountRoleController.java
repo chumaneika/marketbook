@@ -6,8 +6,10 @@ import java.util.UUID;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import lombok.RequiredArgsConstructor;
 import org.magasbook.auth.service.AccountRoleService;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -15,6 +17,18 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AccountRoleController {
     private final AccountRoleService accountRoleService;
+
+    @PutMapping("/auth/accounts/{accountId}/block")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void blockAccount(Principal principal, @PathVariable UUID accountId) {
+        accountRoleService.blockAccount(UUID.fromString(principal.getName()), accountId);
+    }
+
+    @PutMapping("/auth/accounts/{accountId}/unblock")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void unblockAccount(Principal principal, @PathVariable UUID accountId) {
+        accountRoleService.unblockAccount(UUID.fromString(principal.getName()), accountId);
+    }
 
     @PutMapping("/api/v1/users/assign-role/{adminId}/{userId}")
     public void assignRole(Principal principal, @PathVariable UUID adminId, @PathVariable UUID userId) {

@@ -12,7 +12,7 @@ skinparam class {
     BackgroundColor<<Service>> #DDEAFF
     BackgroundColor<<HTTP>> #EFE7FF
 }
-title order-service · Корзина и завершение заказа
+title order-service · Корзина и статусы заказа
 
 class OrderController <<HTTP>>
 class ProductOutOfStockListener <<Kafka>> {
@@ -27,6 +27,12 @@ class OrderService <<Service>> {
     +addItem(ownerId, token, request)
     +getProductsCurrentCart(callerId, userId)
     +cleanCart(ownerId, orderId)
+    +checkout(ownerId, orderId)
+    +confirmOrder(orderId)
+    +startProcessing(orderId)
+    +markReadyForPickup(orderId)
+    +cancelOrder(ownerId, orderId)
+    +completeOrder(orderId)
     +archiveOrder(ownerId, orderId)
     +markProductOutOfStock(productId, version)
     +markProductBackInStock(productId, version)
@@ -34,7 +40,11 @@ class OrderService <<Service>> {
 class ProductClient <<HTTP>> {
     +getProduct(productId, token)
 }
-class OrderCompletedPublisher <<Kafka>> {
+class OrderEventPublisher <<Kafka>> {
+    order.created
+    order.confirmed
+    order.ready-for-pickup
+    order.cancelled
     order.completed
 }
 class OutboxEventRepository
@@ -53,7 +63,12 @@ class OrderEntity <<Entity>> {
 }
 enum StatusOrder {
     WAITING
+    PENDING
+    CONFIRMED
+    PROCESSING
+    READY_FOR_PICKUP
     COMPLETED
+    CANCELLED
 }
 class OrderItemEntity <<Entity>> {
     id : Long
@@ -76,7 +91,7 @@ OrderService --> OrderMapper
 OrderService --> OrderPersistenceService
 OrderPersistenceService --> OrderRepository
 OrderPersistenceService --> OutboxEventRepository : пишет в транзакции заказа
-OrderCompletedPublisher --> OutboxEventRepository : читает по расписанию
+OrderEventPublisher --> OutboxEventRepository : читает по расписанию
 OutboxEventRepository --> outbox_events
 OrderRepository ..> OrderEntity
 OrderItemRepository ..> OrderItemEntity
@@ -84,7 +99,7 @@ OrderEntity --> StatusOrder
 OrderEntity "1" *-- "0..*" OrderItemEntity : orderItems
 
 class OutboxRelay <<Kafka>>
-OrderCompletedPublisher --> OutboxRelay : публикация и подтверждение
+OrderEventPublisher --> OutboxRelay : публикация и подтверждение
 class EventInbox
 class processed_events <<PostgreSQL>>
 EventInbox --> processed_events : topic + event_id

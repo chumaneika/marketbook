@@ -23,6 +23,7 @@ public final class JwtVerification {
     public static final String ISSUER = "book-market-auth";
     public static final String AUDIENCE = "book-market-api";
     public static final String ROLE_CLAIM = "role";
+    public static final String SESSION_CLAIM = "sid";
     public static final String TOKEN_USE_CLAIM = "token_use";
     public static final String ACCESS_TOKEN_USE = "access";
     private static final Set<String> ROLES = Set.of("GUEST", "AUTHENTICATED", "ADMIN", "SENIOR_ADMIN");

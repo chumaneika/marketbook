@@ -42,6 +42,10 @@ public class UserPersistenceService {
                 .orElseThrow(ProfileNotFoundException::new);
     }
 
+    public void deleteProfile(UUID accountId) {
+        userRepository.delete(getProfileForUpdate(accountId));
+    }
+
     public UserEntity save(UserEntity user) {
         try {
             return userRepository.saveAndFlush(user);

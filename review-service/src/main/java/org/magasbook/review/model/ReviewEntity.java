@@ -11,9 +11,11 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.SQLRestriction;
 
 @Entity
 @Table(name = "reviews")
+@SQLRestriction("not archived")
 @Getter
 @Setter
 public class ReviewEntity {

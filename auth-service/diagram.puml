@@ -15,6 +15,8 @@ skinparam class {
 title auth-service · Учётные записи и токены
 
 class AuthController <<HTTP>>
+class SessionController <<HTTP>>
+class PasswordRecoveryController <<HTTP>>
 class AccountRoleController <<HTTP>>
 class TokenIntrospectionController <<HTTP>> {
     introspect()
@@ -24,12 +26,26 @@ class AuthService <<Service>> {
     +register(phoneNumber, password)
     +login(phoneNumber, password) : TokenResponse
     +refresh(refreshToken) : TokenResponse
+    +getActiveSessions(accountId, currentSessionId)
+    +logout(accountId, sessionId)
+    +logoutAllDevices(accountId)
+    +changePassword(accountId, currentPassword, newPassword)
 }
+class PasswordRecoveryService <<Service>> {
+    +requestEmailVerification(accountId, request)
+    +verifyRecoveryEmail(accountId, token)
+    +requestPasswordReset(phoneNumber)
+    +resetPassword(token, newPassword)
+}
+class RecoveryMailSender
+interface JavaMailSender
 class AccountRoleService <<Service>> {
     +assignRole(callerAccountId, adminId, userId)
+    +blockAccount(callerId, accountId)
+    +unblockAccount(callerId, accountId)
 }
 class AccessTokenIssuer {
-    +issue(account, now) : String
+    +issue(account, sessionId, now) : String
 }
 interface JwtEncoder
 interface JwtDecoder
@@ -42,6 +58,13 @@ class AuthAccount <<Entity>> {
     phoneNumber : String
     passwordHash : String
     role : String
+    blocked : boolean
+    recoveryEmail : String
+    pendingEmail : String
+    verificationHash : String
+    verificationExpiresAt : Instant
+    resetHash : String
+    resetExpiresAt : Instant
     +toggleAdminRole()
 }
 class RefreshSession <<Entity>> {
@@ -56,8 +79,15 @@ class AccountRegisteredPublisher <<Kafka>> {
 }
 
 AuthController --> AuthService
+SessionController --> AuthService
+PasswordRecoveryController --> PasswordRecoveryService
+PasswordRecoveryService --> AuthService
+PasswordRecoveryService --> AuthPersistenceService
+PasswordRecoveryService ..> RecoveryMailSender : событие после фиксации
+RecoveryMailSender --> JavaMailSender
 AccountRoleController --> AccountRoleService
 TokenIntrospectionController --> JwtDecoder
+JwtDecoder --> AuthPersistenceService : проверка сессии по sid
 AccountRoleService --> AuthPersistenceService
 AuthService --> AuthPersistenceService
 AuthPersistenceService --> AuthAccountRepository

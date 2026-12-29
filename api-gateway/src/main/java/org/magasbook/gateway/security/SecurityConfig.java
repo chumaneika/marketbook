@@ -23,10 +23,12 @@ class SecurityConfig {
                 .requestCache(ServerHttpSecurity.RequestCacheSpec::disable)
                 .authorizeExchange(requests -> requests
                         .pathMatchers("/internal/**").denyAll()
-                        .pathMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/liveness",
+                                "/actuator/health/readiness").permitAll()
                         .pathMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/webjars/swagger-ui/**",
                                 "/v3/api-docs/swagger-config", "/openapi/*").permitAll()
-                        .pathMatchers(HttpMethod.POST, "/auth/login", "/auth/register", "/auth/refresh").permitAll()
+                        .pathMatchers(HttpMethod.POST, "/auth/login", "/auth/register", "/auth/refresh",
+                                "/auth/request-password-reset", "/auth/reset-password").permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.opaqueToken(opaque -> opaque
                         .introspector(token -> reactiveOpaqueTokenIntrospector.introspect(token).map(principal ->

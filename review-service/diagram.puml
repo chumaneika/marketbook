@@ -20,6 +20,11 @@ class ReviewService <<Service>> {
     +createReview(authorId, token, request)
     +getReview(reviewId)
     +updateReview(authorId, request)
+    +deleteReview(authorId, reviewId)
+    +getProductReviews(productId, pageable)
+    +getMyReviews(authorId, pageable)
+    +getProductRating(productId)
+    +reportReview(reporterId, reviewId, request)
 }
 class ProductClient <<HTTP>> {
     +requireProduct(productId, token)
@@ -27,6 +32,15 @@ class ProductClient <<HTTP>> {
 interface ReviewMapper
 interface ReviewRepository {
     findByUuid(uuid)
+    findForUpdateByUuid(uuid)
+    getProductRating(productId)
+    saveReport(reviewId, reporterId, reason)
+}
+class "review_reports" as Reports <<PostgreSQL>> {
+    review_id : bigint
+    reporter_uuid : uuid
+    reason : varchar
+    reported_at : timestamptz
 }
 class ReviewEntity <<Entity>> {
     id : Long
@@ -42,6 +56,7 @@ class OrderCompletedListener <<Kafka>> {
 }
 class PurchaseService <<Service>> {
     +recordOrder(event)
+    +hasPurchasedProduct(buyerId, productId)
 }
 class "completed_order_products" as Purchases <<PostgreSQL>> {
     order_uuid : uuid
@@ -50,19 +65,23 @@ class "completed_order_products" as Purchases <<PostgreSQL>> {
 }
 
 ReviewController --> ReviewService
+ReviewController --> PurchaseService
+ReviewService --> PurchaseService : проверка покупки
 ReviewService --> ReviewPersistenceService
 ReviewPersistenceService --> ReviewRepository
 ReviewService --> ProductClient : product-service
 ReviewService --> ReviewMapper
 ReviewMapper ..> ReviewEntity
 ReviewRepository ..> ReviewEntity
+ReviewRepository --> Reports : жалобы
 OrderCompletedListener --> PurchaseService : OrderCompletedEvent
 class PurchaseRepository
 PurchaseService --> ReviewPersistenceService
 ReviewPersistenceService --> PurchaseRepository
-PurchaseRepository --> Purchases : INSERT ON CONFLICT DO NOTHING
+PurchaseRepository --> Purchases : запись и проверка покупки
 note bottom of ReviewEntity
   Рейтинг от 1 до 5.
+  Один отзыв на книгу от покупателя.
 end note
 
 class EventInbox

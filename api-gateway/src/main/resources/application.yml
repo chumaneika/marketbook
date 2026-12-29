@@ -11,6 +11,13 @@ spring:
 server:
   port: 8080
 management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState
   endpoints:
     web:
       exposure:
@@ -29,3 +36,5 @@ springdoc:
         url: /openapi/product
       - name: review-service
         url: /openapi/review
+      - name: notification-service
+        url: /openapi/notification

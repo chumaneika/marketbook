@@ -54,6 +54,10 @@ class "review-service" as Reviews <<HTTP>> {
     /api/v1/review/**
     /openapi/review
 }
+class "notification-service" as Notifications <<HTTP>> {
+    /api/v1/notifications/**
+    /openapi/notification
+}
 
 ApiGatewayApplication ..> SecurityConfig
 ApiGatewayApplication ..> GatewayRoutes
@@ -65,6 +69,7 @@ GatewayRoutes --> Users
 GatewayRoutes --> Orders
 GatewayRoutes --> Products
 GatewayRoutes --> Reviews
+GatewayRoutes --> Notifications
 WebExceptionHandler <|.. GlobalErrorHandler
 GlobalErrorHandler ..> ErrorResponse
 note bottom of GatewayRoutes

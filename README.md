@@ -5,13 +5,27 @@ Gateway доступен на localhost:8080; маршруты соответс�
 
 Swagger UI доступен по адресу [localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html). Выберите сервис в списке. Для защищённых запросов нажмите **Authorize** и введите access-токен.
 
-Сервисы проверяют входящие JWT и предоставляют `/actuator/health`. Через Gateway доступны регистрация, вход, обновление токенов, каталог, профили, отзывы и корзина. Исторические данные из `backend` ещё предстоит перенести. Запрос к защищённому API без действительного токена получает `401`.
+Сервисы проверяют входящие JWT и предоставляют `/actuator/health`. Через Gateway доступны управление аккаунтом и сессиями, каталог, профили, отзывы, корзина, заказы и уведомления. Исторические данные из `backend` ещё предстоит перенести. Запрос к защищённому API без действительного токена получает `401`.
 
 Локальная сборка: `mvn clean verify` с JDK 21. Для запуска отдельного приложения после сборки используйте `java -jar <имя-сервиса>/target/<имя-сервиса>-1.0-SNAPSHOT.jar` из корня проекта.
 
 У каждого сервиса своя PostgreSQL в Compose и собственный том данных. Учётные данные для локальной разработки задаются переменными `DB_USER` и `DB_PASSWORD`; значения по умолчанию предназначены только для локального запуска. Изменение пароля после создания томов не изменяет существующие учётные записи в PostgreSQL.
 
 Во всех шести бизнес-сервисах схему PostgreSQL создаёт Flyway, а JPA проверяет её при запуске. При запуске сервисов вне Compose задайте `DB_URL`, `DB_USER` и `DB_PASSWORD` для доступной базы.
+
+## Проверка состояния приложений
+
+Все шесть сервисов и Gateway принимают следующие GET-запросы без токена. Общий ответ содержит статус и названия групп проверок. Подробности о внутренних компонентах скрыты.
+
+| Путь | Что проверяет |
+|---|---|
+| `/actuator/health` | Общее состояние приложения по включённым индикаторам Actuator |
+| `/actuator/health/liveness` | Состояние самого приложения независимо от PostgreSQL |
+| `/actuator/health/readiness` | Готовность принимать запросы. Для бизнес-сервисов включает проверку соединения с PostgreSQL |
+
+Выполните `docker compose ps`, чтобы увидеть состояние контейнеров. Compose опрашивает readiness каждого приложения каждые 15 секунд с таймаутом 5 секунд. На запуск отведено 60 секунд. После трёх последовательных сбоев контейнер получает статус `unhealthy`.
+
+С хоста запрос `curl http://localhost:8080/actuator/health/readiness` показывает готовность самого Gateway. Внутри Docker-сети обращайтесь напрямую к нужному сервису, например `http://product-service:8083/actuator/health/readiness`. Готовый сервис возвращает HTTP 200 и `{"status":"UP"}`. При недоступной базе readiness возвращает HTTP 503. Проверка не охватывает Kafka и внешние каналы доставки.
 
 ## Kafka, Transactional Outbox и Polling Publisher
 
@@ -21,9 +35,10 @@ Swagger UI доступен по адресу [localhost:8080/swagger-ui.html](h
 |---|---|---|---|
 | `auth.account.registered` | auth-service | `account_outbox` | user-service, notification-service |
 | `user.contacts.updated` | user-service | `contact_outbox` | notification-service |
+| `order.created`, `order.confirmed`, `order.ready-for-pickup`, `order.cancelled` | order-service | `outbox_events` | notification-service |
 | `order.completed` | order-service | `outbox_events` | review-service, notification-service |
 | `product.out-of-stock` | product-service | `stock_outbox` | order-service |
-| `product.back-in-stock` | product-service | `stock_outbox` | order-service |
+| `product.back-in-stock` | product-service | `stock_outbox` | order-service, notification-service |
 
 В каждом сервисе-отправителе отдельный Polling Publisher запускается через `@Scheduled`. Задержка между опросами по умолчанию составляет 1 секунду. В разделе `app.kafka` её задают параметры `account-outbox-poll-delay`, `contacts-poll-delay`, `order-outbox-poll-delay` и `stock-outbox-poll-delay` соответственно.
 
@@ -39,7 +54,18 @@ Swagger UI доступен по адресу [localhost:8080/swagger-ui.html](h
 
 ## Уведомления по email и в Telegram
 
-После регистрации и завершения заказа `notification-service` ставит в очередь отдельную доставку для каждого контакта. Каналы включаются независимо. По умолчанию оба выключены. При включении канала сервис обработает и ранее накопленные записи со статусом `PENDING`.
+Уведомления приходят при регистрации, оформлении заказа, подтверждении, готовности к выдаче, отмене и завершении заказа. При появлении книги в продаже уведомление получают подписчики. Для каждого контакта `notification-service` создаёт отдельную доставку. Каналы включаются независимо. По умолчанию оба выключены. При включении канала сервис обработает и ранее накопленные записи со статусом `PENDING`.
+
+История и подписки доступны через Gateway с access-токеном. Сервис определяет пользователя по токену.
+
+| Запрос | Результат |
+|---|---|
+| `GET /api/v1/notifications?page=0&size=20` | Личная история, начиная с последних уведомлений. Размер страницы от 1 до 100. |
+| `GET /api/v1/notifications/subscriptions` | UUID книг, на которые подписан пользователь. |
+| `PUT /api/v1/notifications/subscriptions/{productId}` | Подписка на следующее поступление книги. Повторный запрос сохраняет одну подписку. |
+| `DELETE /api/v1/notifications/subscriptions/{productId}` | Отмена подписки. |
+
+Подписка одноразовая. Обработчик `product.back-in-stock` удаляет её в той же транзакции, в которой создаёт уведомление. UUID книги берите из каталога. При подписке сервис не запрашивает у каталога наличие книги.
 
 Контакты задаются в профиле через `POST /api/v1/users/create` и `PUT /api/v1/users/update-user`. Поле `email` принимает адрес, а `telegramChatId` — числовой идентификатор чата. При обновлении профиля пропущенное поле контакта сохраняет значение, явный `null` удаляет его.
 
@@ -75,7 +101,7 @@ SMTP_FROM=notifications@example.com
 
 ### Запуск и повторные попытки
 
-После настройки JWT и `AUTH_INTROSPECTION_SECRET` запустите `docker compose --env-file .local/mail.env up -d --build user-service notification-service`.
+После настройки JWT и `AUTH_INTROSPECTION_SECRET` запустите `docker compose --env-file .local/mail.env up -d --build`.
 
 Перед отправкой сервис читает адрес из локальной базы. Если уведомление пришло раньше контактов, первый непустой набор создаёт доставки для ожидающих уведомлений за последние сутки. При удалении канала ожидающие доставки по нему получают статус `CANCELLED`. При ошибке сервис делает три повторные попытки с интервалами в одну, две и три минуты. Если Telegram вернул больший интервал в `retry_after`, сервис ждёт указанное время. Статус `SENT` означает, что SMTP-сервер или Telegram подтвердил приём сообщения. После исчерпания попыток доставка получает статус `FAILED`.
 
@@ -104,11 +130,36 @@ export AUTH_INTROSPECTION_SECRET="$(openssl rand -hex 32)"
 
 Поле `token` содержит access JWT на 15 минут. Refresh-токен даёт возможность обновлять пару в течение 7 дней с момента входа. На каждый успешный refresh клиент сохраняет оба новых токена. Предыдущий refresh-токен больше не действует. Отправляйте refresh-токен в теле запроса и опускайте заголовок `Authorization` при обновлении. Неверный пароль, просроченный или уже использованный refresh-токен дают `401`.
 
+### Сессии и управление доступом
+
+Для этих запросов нужен действующий access-токен.
+
+| Запрос | Результат |
+|---|---|
+| `GET /auth/sessions` | Активные сессии с полями `id`, `expiresAt` и признаком текущей сессии `current`. |
+| `POST /auth/logout` | Завершает текущую сессию. |
+| `POST /auth/logout-all` | Завершает все сессии пользователя. |
+| `PUT /auth/change-password` | Принимает `currentPassword` и `newPassword`, меняет пароль и завершает все сессии. |
+| `PUT /auth/accounts/{accountId}/block` | Блокирует вход и завершает все сессии выбранного аккаунта. |
+| `PUT /auth/accounts/{accountId}/unblock` | Разрешает новый вход. |
+
+`ADMIN` может блокировать и разблокировать обычных пользователей. `SENIOR_ADMIN` также может управлять аккаунтами с ролью `ADMIN`. Управлять собственной блокировкой и блокировать `SENIOR_ADMIN` нельзя.
+
+### Восстановление пароля
+
+Для восстановления заранее подтвердите адрес в `auth-service`. Изменение контактов в профиле не меняет этот адрес. Настройки SMTP описаны в разделе Email. По умолчанию `RECOVERY_EMAIL_ENABLED` берётся из `EMAIL_ENABLED`. При отключённой отправке запрос кода возвращает `503`.
+
+1. С access-токеном отправьте `POST /auth/recovery-email` с полями `email` и `currentPassword`. Затем отправьте код из письма в поле `token` через `POST /auth/recovery-email/verify` с тем же аккаунтом.
+2. Если забыли пароль, отправьте `POST /auth/request-password-reset` с полем `numberPhone`. Этот запрос доступен без авторизации. Ответ `202` одинаковый для существующего и неизвестного номера.
+3. Отправьте `POST /auth/reset-password` с полями `token` из нового письма и `newPassword`. Все сессии будут завершены. Войдите с новым паролем.
+
+Каждый код действует 15 минут и подходит для одного использования. `auth-service` хранит хеш кода и отправляет письмо через SMTP после фиксации транзакции. Код не попадает в Kafka или историю уведомлений. При сбое отправки запросите новый код через минуту.
+
 ## Проверка входящих JWT
 
-Gateway и бизнес-сервисы извлекают токен из `Authorization: Bearer <access_token>` и проверяют его через внутренний `POST /internal/tokens/introspect` в `auth-service`. Только `auth-service` проверяет подпись и поля JWT. После успешной проверки Spring Security использует `sub` как имя пользователя и преобразует `role` в полномочие с префиксом `ROLE_`. Например, для `ADMIN` можно проверять `hasRole("ADMIN")`. Защищённые запросы зависят от доступности `auth-service`. Без access-токена доступны `GET /actuator/health` и три POST-маршрута аутентификации на Gateway и в `auth-service`.
+Gateway и бизнес-сервисы извлекают токен из `Authorization: Bearer <access_token>` и проверяют его через внутренний `POST /internal/tokens/introspect` в `auth-service`. Сервис проверяет подпись, поля JWT, актуальную роль, блокировку аккаунта и активность сессии. После выхода оба токена этой сессии перестают действовать. Старые access-токены без `sid` нужно обновить через `/auth/refresh` или повторный вход. После успешной проверки Spring Security использует `sub` как имя пользователя и преобразует `role` в полномочие с префиксом `ROLE_`. Например, для `ADMIN` можно проверять `hasRole("ADMIN")`. Защищённые запросы зависят от доступности `auth-service`. Без access-токена доступны проверка состояния, документация, регистрация, вход, обновление токенов, запрос сброса пароля и сам сброс.
 
-Внутренний маршрут проверки требует Basic-аутентификацию с именем `book-market` и секретом `AUTH_INTROSPECTION_SECRET`. Задайте одинаковый секрет всем шести приложениям и держите маршрут внутри сети сервисов. Gateway блокирует `/internal/**`. При запуске JAR вне Compose можно переопределить адрес проверки через `AUTH_INTROSPECTION_URI`.
+Внутренний маршрут проверки требует Basic-аутентификацию с именем `book-market` и секретом `AUTH_INTROSPECTION_SECRET`. Задайте одинаковый секрет Gateway и всем шести сервисам и держите маршрут внутри сети сервисов. Gateway блокирует `/internal/**`. При запуске JAR вне Compose можно переопределить адрес проверки через `AUTH_INTROSPECTION_URI`.
 
 Публичный RSA-ключ (PEM с заголовком `BEGIN PUBLIC KEY`, минимум 2048 бит) нужен только `auth-service`. В Compose можно указать другой путь на хосте через `JWT_PUBLIC_KEY_FILE`. При запуске JAR можно задать `JWT_PUBLIC_KEY_LOCATION` в формате `file:/путь/к/jwt-public.pem`.
 
@@ -120,6 +171,7 @@ Gateway и бизнес-сервисы извлекают токен из `Autho
 | `iss` | `book-market-auth` |
 | `aud` | содержит `book-market-api` |
 | `sub` | UUID учётной записи в `auth-service` |
+| `sid` | UUID активной сессии этой учётной записи |
 | `exp` | обязательный срок действия |
 | `nbf` | если указан, токен принимается только начиная с этого времени |
 | `token_use` | `access` |
@@ -145,16 +197,44 @@ Gateway и бизнес-сервисы извлекают токен из `Autho
 
 | Сценарий | Маршруты |
 |---|---|
-| Категории | `POST /api/v1/products/categories` с `title` и необязательным `parentId`; `GET /api/v1/products/categories/{id}` |
+| Категории | `GET /api/v1/products/categories`, `GET /api/v1/products/categories/{id}`, `POST /api/v1/products/categories` с `title` и необязательным `parentId` |
+| Каталог | `GET /api/v1/products`, `GET /api/v1/products/new`, `GET /api/v1/products/popular`, `GET /api/v1/products/{id}/similar` |
 | Товары | `POST /api/v1/products/create`, `GET /api/v1/products/{id}`, `PUT /api/v1/products/update-product`, `DELETE /api/v1/products/delete-product?id=<uuid>&status=DELETED` |
-| Профиль | `POST /api/v1/users/create`, `GET /api/v1/users/{id}`, `PUT /api/v1/users/update-user` |
+| Профиль | `POST /api/v1/users/create`, `GET /api/v1/users/me`, `GET /api/v1/users/{id}`, `PUT /api/v1/users/update-user`, `DELETE /api/v1/users/me` |
+| Избранное | `GET /api/v1/users/me/favorites`, `PUT` и `DELETE /api/v1/users/me/favorites/{productId}` |
+| Предпочтения | `PUT /api/v1/users/me/preferences` с телом `{"preferences":["FICTION","HOBBY"]}`. Пустой список очищает предпочтения |
+| Адреса доставки | `POST` и `GET /api/v1/users/me/addresses`, `DELETE /api/v1/users/me/addresses/{addressId}` |
 | Роли | `PUT /api/v1/users/assign-role/{adminId}/{userId}` переключает роль между `AUTHENTICATED` и `ADMIN` |
-| Отзывы | `POST /api/v1/review/create`, `GET /api/v1/review/{id}`, `PUT /api/v1/review/update-review` |
+| Отзывы | `POST /api/v1/review/create`, `GET /api/v1/review/{id}`, `PUT /api/v1/review/update-review`, `DELETE /api/v1/review/{id}` |
+| Списки отзывов | `GET /api/v1/review/me`, `GET /api/v1/review/products/{productId}` с параметрами `page` и `size` |
+| Рейтинг и покупка | `GET /api/v1/review/products/{productId}/rating`, `GET /api/v1/review/products/{productId}/purchased` |
+| Жалоба | `PUT /api/v1/review/{id}/report` с телом `{"reason":"Спам"}`. Повторный запрос обновляет причину жалобы |
 | Корзина | `POST /api/v1/orders/cart/items` с `productId` и `quantity`; `GET /api/v1/orders/cart`; `GET /api/v1/orders/get-cart/{userId}` |
-| Очистка и завершение | `PUT /api/v1/orders/clean-cart/{orderId}`, `PUT /api/v1/orders/archive-order/{orderId}` |
+| Изменение корзины | `PUT /api/v1/orders/cart/{orderId}/items` с `itemId` и новым `quantity`, `DELETE /api/v1/orders/cart/{orderId}/items/{itemId}`, `PUT /api/v1/orders/clean-cart/{orderId}` |
+| Мои заказы | `GET /api/v1/orders`, `GET /api/v1/orders/{orderId}` |
+| Действия с заказом | `PUT /api/v1/orders/{orderId}/checkout`, `PUT /api/v1/orders/{orderId}/cancel`, `POST /api/v1/orders/{orderId}/repeat` |
 
 Управление каталогом доступно ролям `ADMIN` и `SENIOR_ADMIN`. Первого `SENIOR_ADMIN` назначает администратор базы `auth-service` после регистрации аккаунта. После смены роли клиент получает её в новом access-токене при входе или обновлении. Профиль и корзина доступны владельцу. Автора отзыва определяет токен; редактировать отзыв может автор.
 
-Товар в корзине хранится с ценой, полученной из каталога при добавлении. Повторное добавление увеличивает количество и обновляет сохранённые сведения о товаре. Завершение переводит корзину в `COMPLETED`. Интеграции с оплатой и резервированием остатков относятся к следующим этапам.
+Для поиска по названию или автору передайте `query`. Каталог поддерживает фильтры `categoryId`, `minPrice`, `maxPrice`, `inStock` и сортировку по `title`, `author`, `price`, `createdAt` или `quantity`. Пример запроса — `GET /api/v1/products?query=tolkien&inStock=true&sort=price,asc&page=0&size=20`. Нумерация страниц начинается с нуля. В ответе `content` содержит список, `page` — сведения о странице.
+
+В корзине `orderId` соответствует полю `id` корзины, а `itemId` — полю `id` позиции. Повторное добавление товара увеличивает количество и обновляет сохранённую цену. Оформление переводит корзину из `WAITING` в `PENDING`. Команда `repeat` копирует позиции завершённого заказа в текущую корзину.
+
+### Профиль и отзывы
+
+Маршруты `/me` используют UUID владельца из токена. Избранное хранит и возвращает UUID книг. Для адреса укажите `city`, `street`, `house` и при необходимости `apartment` и `postalCode`. Все поля адреса строковые. При удалении профиля удаляются адреса, избранное и предпочтения, а в `contact_outbox` записывается пустой набор контактов. Аккаунт в `auth-service` сохраняется.
+
+Создать отзыв можно после обработки события `order.completed` в `review-service`. До этого `purchased` возвращает `false`, а создание отзыва — `403`. Повторный отзыв того же автора на книгу возвращает `409`. Миграция V4 сохраняет старые дубликаты в архиве и показывает последний отзыв каждой пары «автор — книга». Рейтинг содержит `averageRating` и `reviewCount`. Для книги без отзывов значения равны `null` и `0`. Удалить отзыв может автор, пожаловаться — другой пользователь.
+
+### Обработка заказов и резервирование
+
+Эти операции доступны ролям `ADMIN` и `SENIOR_ADMIN`. Статус заказа и резерв меняются отдельными HTTP-запросами. Автоматической синхронизации между ними пока нет.
+
+1. Получите список через `GET /api/v1/orders/admin?status=PENDING` и состав заказа через `GET /api/v1/orders/admin/{orderId}?userId={userId}`. Возьмите оба идентификатора из списка.
+2. Отправьте `PUT /api/v1/products/reservations/{orderId}` с массивом позиций. Для каждой позиции передайте `productId`, `quantity` и `unitPrice` из поля `price` заказа. Резерв уменьшает доступный остаток.
+3. После успешного резерва последовательно вызовите `PUT /api/v1/orders/admin/{orderId}/confirm`, затем по тому же пути `start-processing` и `ready-for-pickup` вместо `confirm`.
+4. При выдаче вызовите `PUT /api/v1/orders/admin/{orderId}/complete` и `PUT /api/v1/products/reservations/{orderId}/confirm`. При отмене заказа с активным резервом освободите его через `PUT /api/v1/products/reservations/{orderId}/release`.
+
+Старый маршрут `PUT /api/v1/orders/archive-order/{orderId}` завершает собственную корзину администратора за один шаг без резервирования. Для покупателя используйте `checkout`.
 
 Из Compose `order-service` и `review-service` обращаются к каталогу по адресу `http://product-service:8083`. При запуске JAR можно переопределить адрес через `SERVICES_PRODUCT`.

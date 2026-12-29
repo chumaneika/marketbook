@@ -24,11 +24,12 @@ public class AccessTokenIssuer {
         this.jwtEncoder = jwtEncoder;
     }
 
-    public String issue(AuthAccount account, Instant now) {
+    public String issue(AuthAccount account, UUID sessionId, Instant now) {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(JwtVerification.ISSUER)
                 .audience(List.of(JwtVerification.AUDIENCE))
                 .subject(account.getId().toString())
+                .claim(JwtVerification.SESSION_CLAIM, sessionId.toString())
                 .issuedAt(now)
                 .expiresAt(now.plus(LIFETIME))
                 .id(UUID.randomUUID().toString())

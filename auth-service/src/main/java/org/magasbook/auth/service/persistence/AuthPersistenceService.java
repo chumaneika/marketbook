@@ -1,5 +1,7 @@
 package org.magasbook.auth.service.persistence;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -30,8 +32,12 @@ public class AuthPersistenceService {
         accountOutboxRepository.enqueue(accountId);
     }
 
-    public Optional<AuthAccount> findAccountByPhone(String phoneNumber) {
-        return authAccountRepository.findByPhoneNumber(phoneNumber);
+    public Optional<AuthAccount> findByPhoneForUpdate(String phoneNumber) {
+        return authAccountRepository.findForUpdateByPhoneNumber(phoneNumber);
+    }
+
+    public Optional<AuthAccount> findByResetHashForUpdate(String hash) {
+        return authAccountRepository.findForUpdateByResetHash(hash);
     }
 
     public Optional<AuthAccount> findAccount(UUID accountId) {
@@ -43,8 +49,25 @@ public class AuthPersistenceService {
                 .orElseThrow(() -> new ResourceNotFoundException("Account not found"));
     }
 
-    public void saveSession(RefreshSession session) {
-        refreshSessionRepository.save(session);
+    public RefreshSession saveSession(RefreshSession session) {
+        return refreshSessionRepository.save(session);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isSessionActive(UUID sessionId, UUID accountId, String role) {
+        return refreshSessionRepository.isActive(sessionId, accountId, role, Instant.now());
+    }
+
+    public List<RefreshSession> getActiveSessions(UUID accountId) {
+        return refreshSessionRepository.findByAccountIdAndExpiresAtAfterOrderByExpiresAtDesc(accountId, Instant.now());
+    }
+
+    public void revokeSession(UUID accountId, UUID sessionId) {
+        refreshSessionRepository.revoke(accountId, sessionId);
+    }
+
+    public void revokeAllSessions(UUID accountId) {
+        refreshSessionRepository.revokeAll(accountId);
     }
 
     public Optional<RefreshSession> findSessionForUpdate(String tokenHash) {

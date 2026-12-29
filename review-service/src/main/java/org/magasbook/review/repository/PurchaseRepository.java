@@ -12,6 +12,14 @@ import org.springframework.stereotype.Repository;
 public class PurchaseRepository {
     private final JdbcTemplate jdbcTemplate;
 
+    public boolean hasPurchasedProduct(UUID buyerId, UUID productId) {
+        return Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM completed_order_products WHERE buyer_uuid = ? AND product_uuid = ?
+                )
+                """, Boolean.class, buyerId, productId));
+    }
+
     public void insertPurchasedProducts(UUID orderId, UUID buyerId, List<UUID> productIds) {
         var purchaseRows = productIds.stream()
                 .map(productId -> new Object[] {orderId, buyerId, productId})

@@ -29,4 +29,30 @@ public class AccountRoleService {
         }
         account.toggleAdminRole();
     }
+
+    @Transactional
+    public void blockAccount(UUID callerId, UUID accountId) {
+        AuthAccount account = requireManageableAccount(callerId, accountId);
+        account.setBlocked(true);
+        authPersistenceService.revokeAllSessions(accountId);
+    }
+
+    @Transactional
+    public void unblockAccount(UUID callerId, UUID accountId) {
+        requireManageableAccount(callerId, accountId).setBlocked(false);
+    }
+
+    private AuthAccount requireManageableAccount(UUID callerId, UUID accountId) {
+        AuthAccount caller = authPersistenceService.findAccount(callerId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        boolean senior = "SENIOR_ADMIN".equals(caller.getRole());
+        if (caller.isBlocked() || callerId.equals(accountId) || (!senior && !"ADMIN".equals(caller.getRole()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        AuthAccount account = authPersistenceService.getAccountForUpdate(accountId);
+        if ("SENIOR_ADMIN".equals(account.getRole()) || (!senior && "ADMIN".equals(account.getRole()))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        return account;
+    }
 }

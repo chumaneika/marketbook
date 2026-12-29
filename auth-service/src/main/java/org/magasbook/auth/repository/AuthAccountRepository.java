@@ -12,7 +12,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface AuthAccountRepository extends JpaRepository<AuthAccount, UUID> {
-    Optional<AuthAccount> findByPhoneNumber(String phoneNumber);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<AuthAccount> findForUpdateByPhoneNumber(String phoneNumber);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<AuthAccount> findForUpdateByResetHash(String resetHash);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AuthAccount> findForUpdateById(UUID accountId);

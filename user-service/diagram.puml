@@ -22,8 +22,17 @@ class UserPersistenceService <<Service>>
 class UserService <<Service>> {
     +createProfileDraft(accountId)
     +createProfile(accountId, request)
+    +getCurrentUser(accountId)
     +getProfile(callerAccountId, accountId)
     +updateProfile(callerAccountId, request)
+    +deleteProfile(accountId)
+    +updatePreferences(accountId, request)
+    +getFavorites(accountId)
+    +addToFavorites(accountId, productId)
+    +removeFromFavorites(accountId, productId)
+    +getAddresses(accountId)
+    +addAddress(accountId, request)
+    +removeAddress(accountId, addressId)
 }
 interface UserMapper
 interface UserRepository {
@@ -43,6 +52,14 @@ class UserEntity <<Entity>> {
 class Fullname <<Embeddable>> {
     name : String
     surname : String
+}
+class DeliveryAddress <<Embeddable>> {
+    id : UUID
+    city : String
+    street : String
+    house : String
+    apartment : String
+    postalCode : String
 }
 enum Preferences {
     FICTION
@@ -78,8 +95,9 @@ UserPersistenceService --> UserRepository
 UserMapper ..> UserEntity
 UserRepository ..> UserEntity
 UserEntity *-- "0..1" Fullname
+UserEntity *-- "0..*" DeliveryAddress
 UserEntity --> "0..*" Preferences
-UserEntity ..> Outbox : триггер users_contacts_changed
+UserEntity ..> Outbox : изменение контактов или удаление профиля
 class ContactOutboxRepository
 UserContactsUpdatedPublisher --> ContactOutboxRepository
 ContactOutboxRepository --> Outbox : читает и подтверждает
