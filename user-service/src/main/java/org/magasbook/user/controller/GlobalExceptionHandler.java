@@ -28,7 +28,7 @@ class GlobalExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler({
-            ProfileDataAlreadyExistsException.class, MethodArgumentNotValidException.class,
+            MethodArgumentNotValidException.class,
             HttpMessageNotReadableException.class, ServletRequestBindingException.class,
             TypeMismatchException.class, MissingServletRequestPartException.class
     })
@@ -41,6 +41,11 @@ class GlobalExceptionHandler {
     })
     ResponseEntity<ErrorResponse> handleNotFound(HttpServletRequest request) {
         return response(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource not found", request);
+    }
+
+    @ExceptionHandler(ProfileDataAlreadyExistsException.class)
+    ResponseEntity<ErrorResponse> handleConflict(ProfileDataAlreadyExistsException exception, HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, "CONFLICT", exception.getMessage(), request);
     }
 
     @ExceptionHandler({Exception.class, ConversionNotSupportedException.class})

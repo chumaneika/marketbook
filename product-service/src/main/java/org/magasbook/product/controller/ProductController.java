@@ -98,7 +98,9 @@ public class ProductController {
 
     @PreAuthorize("hasAnyRole('ADMIN', 'SENIOR_ADMIN')")
     @Operation(tags = "Управление каталогом", summary = "Обновить книгу",
-            description = "Только ADMIN и SENIOR_ADMIN.")
+            description = "Только ADMIN и SENIOR_ADMIN. Для изменения остатка передайте новое quantity"
+                    + " и прежнее expectedQuantity. При конфликте остатка вернётся 409."
+                    + " Для правки карточки без изменения остатка опустите оба поля.")
     @PutMapping("/update-product")
     public void updateProduct(@Valid @RequestBody UpdateProductRequest request) {
         productService.updateProduct(request);

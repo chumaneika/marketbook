@@ -17,7 +17,6 @@
 | [notification-service](notification-service/README.md) | 8086 | История, подписки, доставка по email и в Telegram |
 | [kafka-support](kafka-support/README.md) | — | Общая библиотека для публикации и обработки событий |
 | [integration-tests](integration-tests/README.md) | — | Интеграционные тесты всех шести сервисов и Gateway |
-| [backend](backend/README.md) | — | Предыдущая версия приложения вне текущей сборки |
 
 ## Быстрый старт
 
@@ -62,7 +61,7 @@ curl -fsS http://localhost:8080/actuator/health/readiness
 {"numberPhone":"+79991234567","password":"demo-password-123"}
 ```
 
-Для наполнения каталога нужны права администратора. См. [управление ролями](auth-service/README.md#роли) и [обработку заказов](#обработка-заказов-и-резервирование). Оформление заказа и резервирование книг пока выполняются отдельными запросами. Исторические данные из `backend` ещё предстоит перенести.
+Для наполнения каталога нужны права администратора. См. [управление ролями](auth-service/README.md#роли) и [обработку заказов](#обработка-заказов-и-резервирование). Оформление заказа и резервирование книг пока выполняются отдельными запросами. Исторические данные из предыдущей версии приложения ещё предстоит перенести.
 
 ## Локальная разработка
 
@@ -263,7 +262,7 @@ Gateway и бизнес-сервисы извлекают токен из `Autho
 | `token_use` | `access` |
 | `role` | обязательная строка: `GUEST`, `AUTHENTICATED`, `ADMIN` или `SENIOR_ADMIN` |
 
-Токены из старого backend использовали общий симметричный ключ и не содержали признака access-токена. Новые сервисы их отклоняют.
+Токены предыдущей версии приложения использовали общий симметричный ключ и не содержали признака access-токена. Новые сервисы их отклоняют.
 
 ## Структура бизнес-сервисов
 
@@ -290,7 +289,7 @@ Gateway и бизнес-сервисы извлекают токен из `Autho
 | Избранное | `GET /api/v1/users/me/favorites`, `PUT` и `DELETE /api/v1/users/me/favorites/{productId}` |
 | Предпочтения | `PUT /api/v1/users/me/preferences` с телом `{"preferences":["FICTION","HOBBY"]}`. Пустой список очищает предпочтения |
 | Адреса доставки | `POST` и `GET /api/v1/users/me/addresses`, `DELETE /api/v1/users/me/addresses/{addressId}` |
-| Роли | `PUT /api/v1/users/assign-role/{adminId}/{userId}` переключает роль между `AUTHENTICATED` и `ADMIN` |
+| Роли | `PUT /api/v1/users/assign-role/{adminId}/{userId}?role=ADMIN` выдаёт права администратора. Для снятия прав передайте `role=AUTHENTICATED` |
 | Отзывы | `POST /api/v1/review/create`, `GET /api/v1/review/{id}`, `PUT /api/v1/review/update-review`, `DELETE /api/v1/review/{id}` |
 | Списки отзывов | `GET /api/v1/review/me`, `GET /api/v1/review/products/{productId}` с параметрами `page` и `size` |
 | Рейтинг и покупка | `GET /api/v1/review/products/{productId}/rating`, `GET /api/v1/review/products/{productId}/purchased` |
@@ -300,7 +299,9 @@ Gateway и бизнес-сервисы извлекают токен из `Autho
 | Мои заказы | `GET /api/v1/orders`, `GET /api/v1/orders/{orderId}` |
 | Действия с заказом | `PUT /api/v1/orders/{orderId}/checkout`, `PUT /api/v1/orders/{orderId}/cancel`, `POST /api/v1/orders/{orderId}/repeat` |
 
-Управление каталогом доступно ролям `ADMIN` и `SENIOR_ADMIN`. Первого `SENIOR_ADMIN` назначает администратор базы `auth-service` после регистрации аккаунта. После смены роли клиент получает её в новом access-токене при входе или обновлении. Профиль и корзина доступны владельцу. Автора отзыва определяет токен. Редактировать отзыв может автор.
+Управление каталогом доступно ролям `ADMIN` и `SENIOR_ADMIN`. При редактировании карточки книги можно опустить остаток. Для его изменения передайте прежнее значение в `expectedQuantity` и новое в `quantity`. [Подробнее об обновлении книги](product-service/README.md#каталог).
+
+Первого `SENIOR_ADMIN` назначает администратор базы `auth-service` после регистрации аккаунта. После смены роли клиент получает её в новом access-токене при входе или обновлении. Профиль и корзина доступны владельцу. Автора отзыва определяет токен. Редактировать отзыв может автор.
 
 Для поиска по названию или автору передайте `query`. Каталог поддерживает фильтры `categoryId`, `minPrice`, `maxPrice`, `inStock` и сортировку по `title`, `author`, `price`, `createdAt` или `quantity`. Пример запроса — `GET /api/v1/products?query=tolkien&inStock=true&sort=price,asc&page=0&size=20`. Нумерация страниц начинается с нуля. В ответе `content` содержит список, `page` — сведения о странице.
 

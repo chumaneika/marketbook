@@ -18,6 +18,7 @@ public record UpdateProductRequest(
         @NotNull @JsonAlias("category_id") UUID categoryId,
         @NotBlank @Size(max = 255) String photo,
         @NotBlank @Size(max = 25) String author,
-        @NotNull @PositiveOrZero Integer quantity,
+        @PositiveOrZero Integer quantity,
+        @PositiveOrZero Integer expectedQuantity,
         @NotNull @PositiveOrZero @Max(10) Double weight) {
 }

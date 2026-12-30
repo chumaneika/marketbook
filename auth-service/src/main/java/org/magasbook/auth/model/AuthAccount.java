@@ -89,11 +89,7 @@ public class AuthAccount {
         resetExpiresAt = null;
     }
 
-    public void toggleAdminRole() {
-        role = switch (role) {
-            case "AUTHENTICATED" -> "ADMIN";
-            case "ADMIN" -> "AUTHENTICATED";
-            default -> throw new IllegalStateException("Only regular accounts and administrators can change roles here");
-        };
+    public void assignRole(AssignableRole role) {
+        this.role = role.name();
     }
 }

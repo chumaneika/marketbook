@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.node.ObjectNode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,6 +33,37 @@ class ProductServiceIT extends MarketITSupport {
         buyer.delete(remove, 403);
         admin.delete(remove, 204);
         assertTrue(buyer.get(query).get("content").isEmpty());
+    }
+
+    @Test
+    void staleProductEditCannotRestoreReservedStock() {
+        var admin = admin();
+        String id = createBook(admin, 1);
+        String update = PRODUCTS + "/update-product";
+        var edit = (ObjectNode) admin.get(PRODUCTS + "/" + id);
+        edit.remove("status");
+        edit.remove("createdAt");
+        edit.put("author", "Bob");
+
+        String reservation = PRODUCTS + "/reservations/" + UUID.randomUUID();
+        admin.put(reservation, List.of(reservation(id, 1)), 204);
+        admin.put(update, edit, 409);
+        edit.put("expectedQuantity", 1);
+        admin.put(update, edit, 409);
+        assertEquals("Alice", admin.get(PRODUCTS + "/" + id).get("author").asString());
+
+        edit.remove("quantity");
+        edit.remove("expectedQuantity");
+        admin.put(update, edit, 200);
+        assertEquals("Bob", admin.get(PRODUCTS + "/" + id).get("author").asString());
+        assertEquals(0, quantity(admin, id));
+        admin.put(reservation + "/release", null, 204);
+        assertEquals(1, quantity(admin, id));
+
+        edit.put("expectedQuantity", 1);
+        edit.put("quantity", 3);
+        admin.put(update, edit, 200);
+        assertEquals(3, quantity(admin, id));
     }
 
     @Test

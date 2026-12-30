@@ -40,7 +40,7 @@ class PasswordRecoveryService <<Service>> {
 class RecoveryMailSender
 interface JavaMailSender
 class AccountRoleService <<Service>> {
-    +assignRole(callerAccountId, adminId, userId)
+    +assignRole(callerAccountId, adminId, userId, role)
     +blockAccount(callerId, accountId)
     +unblockAccount(callerId, accountId)
 }
@@ -65,7 +65,7 @@ class AuthAccount <<Entity>> {
     verificationExpiresAt : Instant
     resetHash : String
     resetExpiresAt : Instant
-    +toggleAdminRole()
+    +assignRole(role)
 }
 class RefreshSession <<Entity>> {
     id : UUID

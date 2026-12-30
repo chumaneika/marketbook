@@ -18,8 +18,10 @@ import org.magasbook.product.model.StatusProduct;
 import org.magasbook.product.service.persistence.ProductPersistenceService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -77,6 +79,12 @@ public class ProductService {
         ProductEntity product = productPersistenceService.getProductForUpdate(request.id());
         productPersistenceService.requireUniqueTitle(request.title(), product.getId());
 
+        if (request.quantity() != null && !request.quantity().equals(product.getQuantity())) {
+            if (!product.getQuantity().equals(request.expectedQuantity())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Stock quantity changed");
+            }
+            product.setQuantity(request.quantity());
+        }
         productMapper.update(request, product);
         product.setCategory(productPersistenceService.getCategory(request.categoryId()));
         productPersistenceService.saveProduct(product);

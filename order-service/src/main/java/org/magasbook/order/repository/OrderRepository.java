@@ -37,8 +37,6 @@ public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
             nativeQuery = true)
     boolean lockAvailability(@Param("productId") UUID productId);
 
-    Optional<OrderEntity> findByUuid(UUID uuid);
-
     Optional<OrderEntity> findByUuidAndUserUuid(UUID uuid, UUID userUuid);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

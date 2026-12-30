@@ -22,7 +22,7 @@ class UserServiceIT extends MarketITSupport {
         var created = owner.api().post(USERS + "/create", fields, 200);
         assertEquals(owner.id().toString(), created.get("id").asString());
         assertEquals(created, owner.api().get(ME));
-        owner.api().post(USERS + "/create", fields, 400);
+        owner.api().post(USERS + "/create", fields, 409);
 
         var stranger = customer().api();
         stranger.request("GET", USERS + "/" + owner.id(), null, 403);

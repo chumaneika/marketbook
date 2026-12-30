@@ -29,7 +29,7 @@ Gateway и сервисы вызывают внутренний `POST /internal/
 
 Новый аккаунт получает роль `AUTHENTICATED`. Первого `SENIOR_ADMIN` назначает администратор базы в поле `auth_accounts.role`. После смены роли обновите токены или войдите заново.
 
-- `PUT /api/v1/users/assign-role/{adminId}/{userId}` переключает роль пользователя между `AUTHENTICATED` и `ADMIN`. Вызывает только `SENIOR_ADMIN`, указывая собственный UUID в `adminId`.
+- `PUT /api/v1/users/assign-role/{adminId}/{userId}?role=ADMIN` выдаёт права администратора, а `?role=AUTHENTICATED` снимает их. Повторный запрос сохраняет указанную роль. Без параметра `role` или при недопустимом значении сервис возвращает `400`. Вызывает только `SENIOR_ADMIN`, указывая собственный UUID в `adminId`.
 - `PUT /auth/accounts/{accountId}/block` завершает сессии и запрещает вход. `PUT /auth/accounts/{accountId}/unblock` разрешает новый вход. Администратор управляет обычными пользователями, старший администратор также может блокировать администраторов.
 
 ## Восстановление пароля

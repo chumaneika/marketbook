@@ -53,7 +53,6 @@ class product_stock_versions <<PostgreSQL>>
 OrderRepository --> product_stock_versions : версия и наличие
 interface OrderMapper
 interface OrderRepository
-interface OrderItemRepository
 class OrderEntity <<Entity>> {
     id : Long
     uuid : UUID
@@ -94,7 +93,6 @@ OrderPersistenceService --> OutboxEventRepository : пишет в транзак
 OrderEventPublisher --> OutboxEventRepository : читает по расписанию
 OutboxEventRepository --> outbox_events
 OrderRepository ..> OrderEntity
-OrderItemRepository ..> OrderItemEntity
 OrderEntity --> StatusOrder
 OrderEntity "1" *-- "0..*" OrderItemEntity : orderItems
 

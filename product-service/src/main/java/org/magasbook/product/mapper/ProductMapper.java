@@ -21,6 +21,7 @@ public interface ProductMapper {
     @Mapping(target = "category", ignore = true)
     @Mapping(target = "status", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "quantity", ignore = true)
     void update(UpdateProductRequest request, @MappingTarget ProductEntity product);
 
     @Mapping(target = "id", source = "uuid")
