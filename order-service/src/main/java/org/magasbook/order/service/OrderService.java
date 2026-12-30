@@ -1,7 +1,10 @@
 package org.magasbook.order.service;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
@@ -10,11 +13,13 @@ import org.magasbook.order.client.ProductClient.ProductSnapshot;
 import org.magasbook.order.dto.kafka.OrderCompletedEvent;
 import org.magasbook.order.dto.request.AddCartItemRequest;
 import org.magasbook.order.dto.request.UpdateCartItemRequest;
+import org.magasbook.order.dto.response.CartItemResponse;
 import org.magasbook.order.dto.response.CartResponse;
 import org.magasbook.order.dto.response.OrderResponse;
 import org.magasbook.order.dto.response.OrderSummaryResponse;
 import org.magasbook.order.dto.response.ProductSummaryResponse;
 import org.magasbook.order.exception.InvalidRequestException;
+import org.magasbook.order.exception.PriceChangedException;
 import org.magasbook.order.mapper.OrderMapper;
 import org.magasbook.order.model.OrderEntity;
 import org.magasbook.order.model.OrderItemEntity;
@@ -54,13 +59,66 @@ public class OrderService {
         return orderPersistenceService.getOrdersByStatus(status, pageable).map(orderMapper::toOrderSummary);
     }
 
-    @Transactional
-    public OrderResponse checkout(UUID ownerId, UUID orderId) {
-        OrderEntity cart = orderPersistenceService.getOwnedOrderForUpdate(ownerId, orderId);
-        prepareCheckout(cart);
-        cart.setStatus(StatusOrder.PENDING);
-        orderPersistenceService.enqueueOrderStatus(cart);
-        return orderMapper.toOrder(cart);
+    public OrderResponse checkout(UUID ownerId, UUID orderId, String token) {
+        return checkout(ownerId, orderId, token, false);
+    }
+
+    public void archiveOrder(UUID ownerId, UUID orderId, String token) {
+        checkout(ownerId, orderId, token, true);
+    }
+
+    private OrderResponse checkout(UUID ownerId, UUID orderId, String token, boolean archive) {
+        var items = snapshotItems(ownerId, orderId, StatusOrder.WAITING);
+        if (items.isEmpty() || items.stream().anyMatch(item -> !item.available() || item.quantity() <= 0)) {
+            throw new InvalidRequestException("Cart is empty or contains unavailable products");
+        }
+        var products = loadProducts(items, token);
+        OrderResponse result = transactionTemplate.execute(status -> {
+            OrderEntity cart = orderPersistenceService.getOwnedOrderForUpdate(ownerId, orderId);
+            requireStatus(cart, StatusOrder.WAITING);
+            // The buyer may have edited the cart during the catalog lookup.
+            if (!Set.copyOf(items).equals(Set.copyOf(orderMapper.toCart(cart).items()))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Cart changed");
+            }
+            boolean priceChanged = false;
+            for (OrderItemEntity item : cart.getOrderItems()) {
+                var product = products.get(item.getProductUuid());
+                priceChanged |= !item.getUnitPrice().equals(product.price());
+                applyProduct(item, product, item.getQuantity());
+            }
+            cart.recalculateCost();
+            if (!priceChanged) {
+                cart.setPlacedAt(Instant.now());
+                if (archive) {
+                    finishOrder(cart);
+                } else {
+                    cart.setStatus(StatusOrder.PENDING);
+                    orderPersistenceService.enqueueOrderStatus(cart);
+                }
+            }
+            return orderMapper.toOrder(cart);
+        });
+        // Report the conflict after committing the updated cart for the buyer to review.
+        if (result.status() == StatusOrder.WAITING) {
+            throw new PriceChangedException();
+        }
+        return result;
+    }
+
+    private List<CartItemResponse> snapshotItems(UUID ownerId, UUID orderId, StatusOrder requiredStatus) {
+        return transactionTemplate.execute(status -> {
+            var order = orderPersistenceService.getOwnedOrder(ownerId, orderId);
+            requireStatus(order, requiredStatus);
+            return order.getOrderItems().stream().map(orderMapper::toItem).toList();
+        });
+    }
+
+    private Map<UUID, ProductSnapshot> loadProducts(List<CartItemResponse> items, String token) {
+        Map<UUID, ProductSnapshot> products = new HashMap<>();
+        for (var item : items) {
+            products.computeIfAbsent(item.productId(), id -> productClient.getProduct(id, token));
+        }
+        return products;
     }
 
     @Transactional
@@ -93,6 +151,17 @@ public class OrderService {
                 || order.getStatus() == StatusOrder.CANCELLED) {
             throw new InvalidRequestException("Order cannot be cancelled");
         }
+        cancel(order);
+    }
+
+    @Transactional
+    public int cancelExpiredBatch(Instant cutoff, int batchSize) {
+        var orders = orderPersistenceService.lockExpiredOrders(cutoff, batchSize);
+        orders.forEach(this::cancel);
+        return orders.size();
+    }
+
+    private void cancel(OrderEntity order) {
         order.setStatus(StatusOrder.CANCELLED);
         orderPersistenceService.enqueueOrderStatus(order);
     }
@@ -102,28 +171,6 @@ public class OrderService {
         OrderEntity order = orderPersistenceService.getOrderForUpdate(orderId);
         requireStatus(order, StatusOrder.READY_FOR_PICKUP);
         finishOrder(order);
-    }
-
-    // Keep the existing single-step checkout for callers of archiveOrder.
-    @Transactional
-    public void archiveOrder(UUID ownerId, UUID orderId) {
-        OrderEntity order = orderPersistenceService.getOwnedOrderForUpdate(ownerId, orderId);
-        prepareCheckout(order);
-        finishOrder(order);
-    }
-
-    private static void prepareCheckout(OrderEntity cart) {
-        requireStatus(cart, StatusOrder.WAITING);
-        if (cart.getOrderItems().isEmpty()) {
-            throw new InvalidRequestException("Cart is empty");
-        }
-        for (OrderItemEntity item : cart.getOrderItems()) {
-            if (!item.isAvailable() || item.getQuantity() <= 0) {
-                throw new InvalidRequestException("Cart contains unavailable products");
-            }
-        }
-        cart.recalculateCost();
-        cart.setPlacedAt(Instant.now());
     }
 
     private void finishOrder(OrderEntity order) {
@@ -204,47 +251,43 @@ public class OrderService {
         return orderMapper.toCart(cart);
     }
 
-    @Transactional
-    public CartResponse repeatOrder(UUID ownerId, UUID orderId) {
-        OrderEntity previous = orderPersistenceService.getOwnedOrder(ownerId, orderId);
-        requireStatus(previous, StatusOrder.COMPLETED);
-        List<OrderItemEntity> items = previous.getOrderItems().stream()
-                .filter(item -> item.getQuantity() > 0)
-                .toList();
+    public CartResponse repeatOrder(UUID ownerId, UUID orderId, String token) {
+        var items = snapshotItems(ownerId, orderId, StatusOrder.COMPLETED).stream()
+                .filter(item -> item.quantity() > 0).toList();
         if (items.isEmpty()) {
             throw new InvalidRequestException("Order has no products to repeat");
         }
-        List<UUID> productIds = items.stream().map(OrderItemEntity::getProductUuid).sorted().toList();
-        for (UUID productId : productIds) {
-            if (!orderPersistenceService.lockProductAvailability(productId)) {
-                throw new InvalidRequestException("Product is out of stock");
+        var products = loadProducts(items, token);
+        return transactionTemplate.execute(status -> {
+            for (UUID productId : products.keySet().stream().sorted().toList()) {
+                if (!orderPersistenceService.lockProductAvailability(productId)) {
+                    throw new InvalidRequestException("Product is out of stock");
+                }
             }
-        }
-        OrderEntity cart = orderPersistenceService.getOrCreateCartForUpdate(ownerId);
-        for (OrderItemEntity previousItem : items) {
-            OrderItemEntity item = cart.getOrAddItem(previousItem.getProductUuid());
-            // Keep the current cart price when the same book is already there.
-            if (item.getUnitPrice() == null) {
-                item.setProductTitle(previousItem.getProductTitle());
-                item.setProductAuthor(previousItem.getProductAuthor());
-                item.setProductPhoto(previousItem.getProductPhoto());
-                item.setProductWeight(previousItem.getProductWeight());
-                item.setUnitPrice(previousItem.getUnitPrice());
+            OrderEntity cart = orderPersistenceService.getOrCreateCartForUpdate(ownerId);
+            for (var previous : items) {
+                var item = cart.getOrAddItem(previous.productId());
+                applyProduct(item, products.get(previous.productId()), (long) item.getQuantity() + previous.quantity());
             }
-            setQuantity(item, (long) item.getQuantity() + previousItem.getQuantity());
+            cart.recalculateCost();
+            return orderMapper.toCart(cart);
+        });
+    }
+
+    private static void applyProduct(OrderItemEntity item, ProductSnapshot product, long quantity) {
+        if (!"ACTIVE".equals(product.status()) || product.quantity() == null || product.quantity() < quantity) {
+            throw new InvalidRequestException("Product is unavailable in the requested quantity");
         }
-        cart.recalculateCost();
-        return orderMapper.toCart(cart);
+        setQuantity(item, quantity);
+        item.setProductTitle(product.title());
+        item.setProductAuthor(product.author());
+        item.setProductPhoto(product.photo());
+        item.setProductWeight(product.weight());
+        item.setUnitPrice(product.price());
     }
 
     public CartResponse addItem(UUID ownerId, String token, AddCartItemRequest request) {
         ProductSnapshot product = productClient.getProduct(request.productId(), token);
-        if (!"ACTIVE".equals(product.status())) {
-            throw new InvalidRequestException("Product is not active");
-        }
-        if (product.quantity() != null && product.quantity() == 0) {
-            throw new InvalidRequestException("Product is out of stock");
-        }
         return transactionTemplate.execute(status -> storeItem(ownerId, product, request.quantity()));
     }
 
@@ -255,12 +298,7 @@ public class OrderService {
         }
         OrderEntity order = orderPersistenceService.getOrCreateCartForUpdate(ownerId);
         OrderItemEntity orderItem = order.getOrAddItem(product.id());
-        setQuantity(orderItem, (long) orderItem.getQuantity() + quantity);
-        orderItem.setProductTitle(product.title());
-        orderItem.setProductAuthor(product.author());
-        orderItem.setProductPhoto(product.photo());
-        orderItem.setProductWeight(product.weight());
-        orderItem.setUnitPrice(product.price());
+        applyProduct(orderItem, product, (long) orderItem.getQuantity() + quantity);
         order.recalculateCost();
         return orderMapper.toCart(order);
     }

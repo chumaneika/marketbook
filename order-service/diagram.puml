@@ -22,18 +22,23 @@ class ProductBackInStockListener <<Kafka>> {
     product.back-in-stock
 }
 class OrderPersistenceService <<Service>>
+class OrderExpirationScheduler {
+    +cancelExpiredOrders()
+}
 class OrderService <<Service>> {
     +getCart(ownerId)
     +addItem(ownerId, token, request)
     +getProductsCurrentCart(callerId, userId)
     +cleanCart(ownerId, orderId)
-    +checkout(ownerId, orderId)
+    +checkout(ownerId, orderId, token)
+    +repeatOrder(ownerId, orderId, token)
+    +cancelExpiredBatch(cutoff, batchSize)
     +confirmOrder(orderId)
     +startProcessing(orderId)
     +markReadyForPickup(orderId)
     +cancelOrder(ownerId, orderId)
     +completeOrder(orderId)
-    +archiveOrder(ownerId, orderId)
+    +archiveOrder(ownerId, orderId, token)
     +markProductOutOfStock(productId, version)
     +markProductBackInStock(productId, version)
 }
@@ -83,6 +88,7 @@ class OrderItemEntity <<Entity>> {
 }
 
 OrderController --> OrderService
+OrderExpirationScheduler --> OrderService : orderScheduler
 ProductOutOfStockListener --> OrderService
 ProductBackInStockListener --> OrderService
 OrderService --> ProductClient : product-service
@@ -90,7 +96,7 @@ OrderService --> OrderMapper
 OrderService --> OrderPersistenceService
 OrderPersistenceService --> OrderRepository
 OrderPersistenceService --> OutboxEventRepository : пишет в транзакции заказа
-OrderEventPublisher --> OutboxEventRepository : читает по расписанию
+OrderEventPublisher --> OutboxEventRepository : kafkaScheduler
 OutboxEventRepository --> outbox_events
 OrderRepository ..> OrderEntity
 OrderEntity --> StatusOrder

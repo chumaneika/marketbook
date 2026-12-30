@@ -71,6 +71,8 @@ services:
       SERVICES_PRODUCT: http://product-service:8083
       AUTH_INTROSPECTION_URI: http://auth-service:8084/internal/tokens/introspect
       DB_URL: jdbc:postgresql://order-db:5432/order_db
+      ORDER_PENDING_TIMEOUT: ${ORDER_PENDING_TIMEOUT:-24h}
+      ORDER_EXPIRATION_POLL_DELAY: ${ORDER_EXPIRATION_POLL_DELAY:-1m}
       DB_USER: ${DB_USER:-bookmarket}
       DB_PASSWORD: ${DB_PASSWORD:-bookmarket_local}
     depends_on:

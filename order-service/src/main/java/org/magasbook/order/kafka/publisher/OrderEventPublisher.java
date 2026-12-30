@@ -17,7 +17,7 @@ public class OrderEventPublisher {
     // Bean names are the stable event types stored in outbox_events.
     private final Map<String, NewTopic> topics;
 
-    @Scheduled(fixedDelayString = "${app.kafka.order-outbox-poll-delay:1s}")
+    @Scheduled(scheduler = "kafkaScheduler", fixedDelayString = "${app.kafka.order-outbox-poll-delay:1s}")
     public void publishPending() {
         outboxRelay.publishPending(() -> outboxEventRepository.lockNext().map(row ->
                 new OutboxRelay.Message(row.id(), topics.get(row.eventType()).name(),

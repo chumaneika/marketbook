@@ -10,6 +10,11 @@ import org.springframework.kafka.config.TopicBuilder;
 public class KafkaTopics {
 
     @Bean
+    NewTopic orderCancelledTopic(@Value("${app.kafka.topics.order-cancelled}") String topicName) {
+        return TopicBuilder.name(topicName).partitions(1).replicas(1).build();
+    }
+
+    @Bean
     NewTopic productOutOfStockTopic(@Value("${app.kafka.topics.product-out-of-stock}") String topicName) {
         return TopicBuilder.name(topicName)
                 .partitions(1)

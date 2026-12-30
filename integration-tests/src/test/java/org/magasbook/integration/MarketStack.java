@@ -64,6 +64,7 @@ final class MarketStack implements BeforeAllCallback, AutoCloseable {
             gateway.withEnv("SERVICES_" + name.toUpperCase(Locale.ROOT), "http://" + module + ":" + entry.getValue());
         }
 
+        applications.get("order-service").withEnv("ORDER_EXPIRATION_POLL_DELAY", "250ms");
         var generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);
         var keys = generator.generateKeyPair();

@@ -54,15 +54,15 @@ public class OrderController {
     }
 
     @Operation(tags = "Мои заказы", summary = "Оформить корзину",
-            description = "Переводит корзину в PENDING. Резерв оформляется отдельно в product-service.")
+            description = "Проверяет цены и наличие. При изменении цены обновляет корзину и возвращает 409."
+                    + " После проверки суммы повторите запрос. Резерв оформляется отдельно.")
     @PutMapping("/{orderId}/checkout")
-    public OrderResponse checkout(Principal principal, @PathVariable UUID orderId) {
-        return orderService.checkout(UUID.fromString(principal.getName()), orderId);
+    public OrderResponse checkout(BearerTokenAuthentication caller, @PathVariable UUID orderId) {
+        return orderService.checkout(UUID.fromString(caller.getName()), orderId, caller.getToken().getTokenValue());
     }
 
     @Operation(tags = "Мои заказы", summary = "Отменить свой заказ",
-            description = "Доступно до завершения заказа. Активный резерв нужно освободить отдельно в"
-                    + " product-service.")
+            description = "Доступно до завершения заказа. Каталог освободит активный резерв по событию отмены.")
     @PutMapping("/{orderId}/cancel")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void cancelOrder(Principal principal, @PathVariable UUID orderId) {
@@ -70,10 +70,10 @@ public class OrderController {
     }
 
     @Operation(tags = "Мои заказы", summary = "Повторить завершённый заказ",
-            description = "Копирует позиции в текущую корзину.")
+            description = "Добавляет книги в корзину по актуальным ценам каталога.")
     @PostMapping("/{orderId}/repeat")
-    public CartResponse repeatOrder(Principal principal, @PathVariable UUID orderId) {
-        return orderService.repeatOrder(UUID.fromString(principal.getName()), orderId);
+    public CartResponse repeatOrder(BearerTokenAuthentication caller, @PathVariable UUID orderId) {
+        return orderService.repeatOrder(UUID.fromString(caller.getName()), orderId, caller.getToken().getTokenValue());
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'SENIOR_ADMIN')")
@@ -82,8 +82,8 @@ public class OrderController {
                     + " используйте checkout.")
     @PutMapping("/archive-order/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void archiveOrder(Principal principal, @PathVariable("id") UUID orderId) {
-        orderService.archiveOrder(UUID.fromString(principal.getName()), orderId);
+    public void archiveOrder(BearerTokenAuthentication caller, @PathVariable("id") UUID orderId) {
+        orderService.archiveOrder(UUID.fromString(caller.getName()), orderId, caller.getToken().getTokenValue());
     }
 
     @Operation(tags = "Корзина", summary = "Очистить корзину",

@@ -83,7 +83,7 @@ Testcontainers запускает собранные JAR, PostgreSQL, Kafka и �
 
 ### Начальная схема базы данных
 
-В каждом бизнес-сервисе Flyway создаёт схему из `src/main/resources/db/migration/V1__initial_schema.sql`. Следующие изменения оформляйте отдельными миграциями начиная с `V2`.
+В каждом бизнес-сервисе Flyway создаёт схему из `src/main/resources/db/migration/V1__initial_schema.sql` и применяет последующие миграции по порядку. В `order-service` миграция V2 добавляет индекс для поиска просроченных заказов, в `product-service` — таблицу обработанных событий отмены.
 
 При переходе с версии [69210d8](https://github.com/chumaneika/marketbook/commit/69210d8) выполните чистую сборку, чтобы старые SQL-файлы не остались в `target`. Для Maven используйте `mvn clean verify`, для Docker Compose — `docker compose up -d --build --wait`.
 
@@ -131,7 +131,8 @@ Compose запускает Prometheus и Grafana вместе с приложе�
 |---|---|---|---|
 | `auth.account.registered` | auth-service | `account_outbox` | user-service, notification-service |
 | `user.contacts.updated` | user-service | `contact_outbox` | notification-service |
-| `order.created`, `order.confirmed`, `order.ready-for-pickup`, `order.cancelled` | order-service | `outbox_events` | notification-service |
+| `order.created`, `order.confirmed`, `order.ready-for-pickup` | order-service | `outbox_events` | notification-service |
+| `order.cancelled` | order-service | `outbox_events` | notification-service, product-service |
 | `order.completed` | order-service | `outbox_events` | review-service, notification-service |
 | `product.out-of-stock` | product-service | `stock_outbox` | order-service |
 | `product.back-in-stock` | product-service | `stock_outbox` | order-service, notification-service |
@@ -305,7 +306,7 @@ Gateway и бизнес-сервисы извлекают токен из `Autho
 
 Для поиска по названию или автору передайте `query`. Каталог поддерживает фильтры `categoryId`, `minPrice`, `maxPrice`, `inStock` и сортировку по `title`, `author`, `price`, `createdAt` или `quantity`. Пример запроса — `GET /api/v1/products?query=tolkien&inStock=true&sort=price,asc&page=0&size=20`. Нумерация страниц начинается с нуля. В ответе `content` содержит список, `page` — сведения о странице.
 
-В корзине `orderId` соответствует полю `id` корзины, а `itemId` — полю `id` позиции. Повторное добавление товара увеличивает количество и обновляет сохранённую цену. Оформление переводит корзину из `WAITING` в `PENDING`. Команда `repeat` копирует позиции завершённого заказа в текущую корзину.
+В корзине `orderId` соответствует полю `id` корзины, а `itemId` — полю `id` позиции. Повторное добавление и `repeat` увеличивают количество по текущей цене каталога. При оформлении сервис сверяет цены и наличие. Если цена изменилась, он пересчитывает корзину и возвращает `409 PRICE_CHANGED`. Покажите покупателю обновлённую корзину и повторите запрос после подтверждения суммы. Успешное оформление переводит корзину из `WAITING` в `PENDING`.
 
 ### Профиль и отзывы
 
@@ -315,12 +316,12 @@ Gateway и бизнес-сервисы извлекают токен из `Autho
 
 ### Обработка заказов и резервирование
 
-Эти операции доступны ролям `ADMIN` и `SENIOR_ADMIN`. Статус заказа и резерв меняются отдельными HTTP-запросами. Автоматической синхронизации между ними пока нет.
+Эти операции доступны ролям `ADMIN` и `SENIOR_ADMIN`. Создание и подтверждение резерва требуют отдельных HTTP-запросов. Если заказ остаётся в `PENDING` 24 часа с оформления, [планировщик](order-service/README.md#автоматическая-отмена) отменяет его с сохранением истории.
 
 1. Получите список через `GET /api/v1/orders/admin?status=PENDING` и состав заказа через `GET /api/v1/orders/admin/{orderId}?userId={userId}`. Возьмите оба идентификатора из списка.
 2. Отправьте `PUT /api/v1/products/reservations/{orderId}` с массивом позиций. Для каждой позиции передайте `productId`, `quantity` и `unitPrice` из поля `price` заказа. Резерв уменьшает доступный остаток.
 3. После успешного резерва последовательно вызовите `PUT /api/v1/orders/admin/{orderId}/confirm`, затем по тому же пути `start-processing` и `ready-for-pickup` вместо `confirm`.
-4. При выдаче вызовите `PUT /api/v1/orders/admin/{orderId}/complete` и `PUT /api/v1/products/reservations/{orderId}/confirm`. При отмене заказа с активным резервом освободите его через `PUT /api/v1/products/reservations/{orderId}/release`.
+4. При выдаче вызовите `PUT /api/v1/orders/admin/{orderId}/complete` и `PUT /api/v1/products/reservations/{orderId}/confirm`. При ручной или автоматической отмене каталог освобождает активный резерв после получения `order.cancelled`.
 
 Старый маршрут `PUT /api/v1/orders/archive-order/{orderId}` завершает собственную корзину администратора за один шаг без резервирования. Для покупателя используйте `checkout`.
 

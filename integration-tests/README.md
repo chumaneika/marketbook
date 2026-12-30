@@ -27,7 +27,7 @@ mvn -Pintegration-tests verify '-Dit.test=AuthServiceIT#refreshRotatesTokenAndLo
 | [AuthServiceIT](src/test/java/org/magasbook/integration/AuthServiceIT.java) | Вход, ротация токенов, выход с устройств, блокировка, смена пароля и одноразовый код из письма |
 | [UserServiceIT](src/test/java/org/magasbook/integration/UserServiceIT.java) | Создание профиля по событию, права владельца, адреса, избранное, предпочтения и синхронизация контактов |
 | [ProductServiceIT](src/test/java/org/magasbook/integration/ProductServiceIT.java) | Фильтры каталога, права администратора, откат частичного резерва, конкуренция за последний экземпляр, повторные запросы и возврат остатков |
-| [OrderServiceIT](src/test/java/org/magasbook/integration/OrderServiceIT.java) | Пересчёт корзины, статусы, отмена, повтор заказа и обновление доступности через Kafka |
+| [OrderServiceIT](src/test/java/org/magasbook/integration/OrderServiceIT.java) | Пересчёт корзины, проверка цен при оформлении и повторе, статусы, автоотмена через 24 часа, возврат резерва и доступность через Kafka |
 | [ReviewServiceIT](src/test/java/org/magasbook/integration/ReviewServiceIT.java) | Право на отзыв после покупки, рейтинг, жалобы, редактирование и удаление |
 | [NotificationServiceIT](src/test/java/org/magasbook/integration/NotificationServiceIT.java) | Доставка по доступным каналам, отмена ожидающей доставки, история и одноразовые подписки |
 | [KafkaDeliveryIT](src/test/java/org/magasbook/integration/KafkaDeliveryIT.java) | Откат оформления при ошибке outbox и повторная доставка `order.completed` двум получателям |

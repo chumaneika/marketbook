@@ -1,5 +1,6 @@
 package org.magasbook.order.repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +17,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface OrderRepository extends JpaRepository<OrderEntity, Long> {
+    @Query(value = """
+            SELECT * FROM orders WHERE status = 'PENDING' AND placed_at <= :cutoff
+            ORDER BY placed_at, id LIMIT :batchSize FOR UPDATE SKIP LOCKED
+            """, nativeQuery = true)
+    List<OrderEntity> lockExpiredOrders(Instant cutoff, int batchSize);
+
     @Modifying
     @Query(value = """
             INSERT INTO product_stock_versions (product_uuid, version, available)

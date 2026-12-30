@@ -5,6 +5,7 @@ import java.time.Instant;
 import jakarta.servlet.http.HttpServletRequest;
 import org.magasbook.order.dto.response.ErrorResponse;
 import org.magasbook.order.exception.InvalidRequestException;
+import org.magasbook.order.exception.PriceChangedException;
 import org.magasbook.order.exception.ResourceNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,6 +43,11 @@ class GlobalExceptionHandler {
     })
     ResponseEntity<ErrorResponse> handleNotFound(HttpServletRequest request) {
         return response(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource not found", request);
+    }
+
+    @ExceptionHandler(PriceChangedException.class)
+    ResponseEntity<ErrorResponse> handlePriceChanged(PriceChangedException exception, HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, "PRICE_CHANGED", exception.getMessage(), request);
     }
 
     @ExceptionHandler({Exception.class, ConversionNotSupportedException.class})

@@ -1,5 +1,6 @@
 package org.magasbook.order.service.persistence;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -23,6 +24,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderPersistenceService {
     private final OrderRepository orderRepository;
     private final OutboxEventRepository outboxEventRepository;
+
+    public List<OrderEntity> lockExpiredOrders(Instant cutoff, int batchSize) {
+        return orderRepository.lockExpiredOrders(cutoff, batchSize);
+    }
 
     public void enqueueOrderCompleted(OrderCompletedEvent event) {
         outboxEventRepository.enqueue(event);

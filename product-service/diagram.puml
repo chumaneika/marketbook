@@ -15,6 +15,18 @@ skinparam class {
 title product-service · Каталог и наличие товаров
 
 class ProductController <<HTTP>>
+class OrderCancelledListener <<Kafka>> {
+    order.cancelled
+}
+class ProductReservationService <<Service>> {
+    +releaseCancelledOrder(orderId)
+}
+class EventInbox
+class processed_events <<PostgreSQL>>
+OrderCancelledListener --> EventInbox
+EventInbox --> processed_events
+OrderCancelledListener --> ProductReservationService
+ProductReservationService --> ProductPersistenceService
 class ProductPersistenceService <<Service>>
 class ProductService <<Service>> {
     +createCategory(request)

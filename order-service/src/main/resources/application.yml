@@ -1,4 +1,7 @@
 app:
+  orders:
+    pending-timeout: ${ORDER_PENDING_TIMEOUT:24h}
+    expiration-poll-delay: ${ORDER_EXPIRATION_POLL_DELAY:1m}
   kafka:
     order-outbox-poll-delay: 1s
     topics:

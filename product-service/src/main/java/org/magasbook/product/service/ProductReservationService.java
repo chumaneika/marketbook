@@ -71,12 +71,28 @@ public class ProductReservationService {
         if (reservation.getStatus() == ReservationStatus.CONFIRMED) {
             throw new InvalidRequestException("Confirmed reservation cannot be released");
         }
+        release(reservation);
+    }
+
+    @Transactional
+    public void releaseCancelledOrder(UUID orderId) {
+        // Record cancellation even if a concurrent reservation request has not arrived yet.
+        var reservation = productPersistenceService.getOrCreateReservationForUpdate(orderId);
+        if (reservation.getStatus() == ReservationStatus.RESERVED) {
+            release(reservation);
+        }
+    }
+
+    private void release(ProductReservationEntity reservation) {
+        reservation.setStatus(ReservationStatus.RELEASED);
         Map<UUID, ReservedProduct> items = reservation.getItems();
+        if (items.isEmpty()) {
+            return;
+        }
         for (ProductEntity product : productPersistenceService.getProductsForUpdate(items.keySet())) {
             ReservedProduct item = items.get(product.getUuid());
             product.setQuantity(Math.addExact(product.getQuantity(), item.quantity()));
         }
-        reservation.setStatus(ReservationStatus.RELEASED);
     }
 
     @Transactional
