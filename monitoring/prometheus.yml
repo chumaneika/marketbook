@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: book-market
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - api-gateway:9091
+          - user-service:8081
+          - order-service:8082
+          - product-service:8083
+          - auth-service:8084
+          - review-service:8085
+          - notification-service:8086
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: '([^:]+):[0-9]+'
+        target_label: service

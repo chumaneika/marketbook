@@ -24,7 +24,7 @@ class SecurityConfig {
                 .authorizeExchange(requests -> requests
                         .pathMatchers("/internal/**").denyAll()
                         .pathMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/liveness",
-                                "/actuator/health/readiness").permitAll()
+                                "/actuator/health/readiness", "/actuator/prometheus").permitAll()
                         .pathMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/webjars/swagger-ui/**",
                                 "/v3/api-docs/swagger-config", "/openapi/*").permitAll()
                         .pathMatchers(HttpMethod.POST, "/auth/login", "/auth/register", "/auth/refresh",

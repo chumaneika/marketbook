@@ -1,6 +1,7 @@
 package org.magasbook;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
@@ -8,6 +9,16 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration
 class GatewayRoutes {
+    // Keep the existing public probes when Compose isolates Actuator on an internal port.
+    @Bean
+    @ConditionalOnProperty("management.server.port")
+    RouteLocator healthRoutes(RouteLocatorBuilder builder, @Value("${management.server.port}") int port) {
+        return builder.routes()
+                .route("gateway-health", route -> route.path("/actuator/health", "/actuator/health/liveness",
+                        "/actuator/health/readiness").uri("http://127.0.0.1:" + port))
+                .build();
+    }
+
     @Bean
     RouteLocator routes(RouteLocatorBuilder routeLocatorBuilder,
             @Value("${services.auth:http://localhost:8084}") String authServiceUrl,

@@ -3,6 +3,11 @@
   <artifactId>user-service</artifactId>
   <dependencies>
     <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-registry-prometheus</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
       <groupId>org.magasbook</groupId>
       <artifactId>kafka-support</artifactId>
       <version>${project.version}</version>
